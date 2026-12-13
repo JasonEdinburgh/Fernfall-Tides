@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+
+# These inputs are copied directly into the offline HTML. Keep their exact bytes.
+src/island.js -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/style.css -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/index.html -text whitespace=trailing-space,space-before-tab,cr-at-eol
+src/weather-study/LICENSE -text

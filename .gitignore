@@ -1,0 +1,13 @@
+node_modules/
+# Compiled game, saved worlds and downloadable packages in the project root.
+/*.html
+/*.zip
+# Local renders and test output.
+/*.png
+/*.jpg
+/test-results/
+/playwright-report/
+.DS_Store
+Thumbs.db
+.env
+.env.*

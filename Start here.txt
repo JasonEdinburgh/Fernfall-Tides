@@ -1,0 +1,40 @@
+Fernfall Horizons · Tides
+
+Open Fernfall-Tides.html in a browser with hardware acceleration. On a PC,
+that single file is all you need. Keep your older saved worlds too.
+
+Press M or tap the map. Try the three new places at the top.
+
+Lagoon reef
+  Swim among the fish and kelp. Look where you want to go and move forward.
+  Space rises. C dives. On touch screens use the up and down arrows.
+  Walking into deep water also starts swimming. If you are flying, press F
+  to land on the water and swim. You can dig and build underwater.
+
+T. rex beach
+  Enable island sounds with the speaker. Tap Roar or press R near the rex.
+  Watch its feet and jaws. It will walk past you without attacking.
+
+Waterworks
+  Choose Dig basin. Then choose Channel OR Tunnel. Water takes a little
+  while to reach the bottom and several minutes to fill the whole basin.
+  When the depth button says Dive, click it to swim in the pool.
+  To swim all the way through the tunnel, let the pool get over 4 m deep
+  first, then dive and swim straight ahead. Rise as you reach the shallows.
+  Try Dam to close the inlet. Water on the inside stays in the pool.
+  The curved arrow undoes one brush stroke. Tunnel uses four strokes.
+  Use Done to close the tools. You can always return using the map.
+
+These are real edits at the lagoon. Try them in a fresh copy first.
+
+Move with WASD. Hold Shift to speed up. Drag to look. F toggles flight.
+E opens Sculpt. Choose Build or Dig. Ctrl+Z undoes a stroke.
+T or the clock controls time and weather. Storms include lightning flashes.
+F3 toggles the frame rate.
+
+Use the gear and Save a playable copy before closing. Reopen the downloaded
+HTML to keep your land changes and water levels. There is no automatic save.
+The gear also has Fly to last edit. The map can take you back to Waterworks.
+
+The source kit includes README.md with phone instructions and a guide for
+an agent helping you make a game.

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fernfall Horizons · Tides</title>
+<script>
+@config
+</script>
+<style>@css</style></head>
+<body>
+<canvas id="world" aria-label="Explore Fernfall Horizons · Tides. Drag to look, WASD to move, F to fly, E to sculpt, M to travel."></canvas>
+<div id="shade"></div>
+<div id="fps" aria-label="Frames per second"><b>–</b> FPS</div>
+<section id="weather" aria-label="Time and weather">
+  <button id="skyClock" aria-controls="weatherPanel" aria-expanded="false" title="Time and weather (T)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>
+    <span id="clockText">16:30</span><span id="skyLabel">Breezy</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>
+  </button>
+  <div id="weatherPanel" hidden>
+    <div><h3>Time of day</h3><label><input id="cycle" type="checkbox"> Run clock</label></div>
+    <input id="hour" type="range" min="0" max="1439" step="1" value="990" aria-label="Time in minutes since midnight">
+    <div class="times"><button data-hour="6.25">Dawn</button><button data-hour="12">Noon</button><button data-hour="17.8">Sunset</button><button data-hour="0">Night</button></div>
+    <h3>Weather</h3>
+    <div class="conditions"><button data-weather="clear" aria-pressed="false">Clear sky</button><button data-weather="fair" aria-pressed="true">Breezy</button><button data-weather="ahead" aria-pressed="false">Storm ahead</button><button data-weather="here" aria-pressed="false">Rain here</button></div>
+    <p>Storms drift across the land. Turn on island sounds to hear rain and thunder.</p>
+  </div>
+</section>
+<div id="brand"><h1>Fernfall</h1><p>Horizons</p></div>
+<nav id="tips" aria-label="Controls">
+  <button id="move" title="WASD or arrows to move"><kbd>WASD</kbd> Move</button>
+  <button id="look" title="Drag to look or double-click to lock the mouse"><kbd>Mouse</kbd> Look</button>
+  <button id="fly"><kbd>F</kbd><span>Fly</span></button>
+  <button id="sculpt"><kbd>E</kbd><span>Sculpt</span></button>
+</nav>
+<div id="options">
+  <button id="openAtlas" class="disc" title="World atlas (M)" aria-label="World atlas">
+    <svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2Z M8 3v15m8-12v15"/></svg>
+  </button>
+  <button id="sound" class="disc" title="Turn on island sounds" aria-label="Island sounds" aria-pressed="false">
+    <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/><path id="silent" d="m16 10 5 5m0-5-5 5"/><path id="loud" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+  </button>
+  <button id="menu" class="disc" title="Settings & controls (Esc)" aria-label="Settings and controls">
+    <svg viewBox="0 0 24 24"><path d="M10 3 10.6 1.8h2.8L14 4l2 .85 2-.95 2.1 2.1-.94 2 .84 2 2.2.6v2.8L20 14l-.84 2 .94 2-2.1 2.1-2-.95-2 .85-.6 2.2h-2.8L10 20l-2-.85-2 .95L3.9 18l.94-2L4 14l-2.2-.6v-2.8L4 10l.84-2-.94-2L6 3.9l2 .95L10 4Z"/><circle cx="12" cy="12" r="3.6"/></svg>
+  </button>
+</div>
+<div id="stick" class="touch"><i></i></div>
+<div id="lift" class="touch"><button class="disc" id="up" aria-label="Jump or rise">↑</button><button class="disc" id="down" aria-label="Descend" hidden>↓</button></div>
+<div id="brush" hidden>
+  <button id="dig" aria-pressed="true">Dig</button><button id="build" aria-pressed="false">Build</button>
+  <label><span id="size">2 m</span><input id="radius" type="range" min=".5" max="9" step=".5" value="2" aria-label="Brush radius"></label>
+  <button id="undo" aria-label="Undo edit" title="Undo (Ctrl Z)">↶</button>
+  <button id="done">Done</button>
+</div>
+<div id="waterTools" hidden role="group" aria-label="Waterworks">
+  <button id="poolDepth" disabled title="Dive into the basin when it is deep enough">Dry basin</button>
+  <button id="basin">Dig basin</button><button id="channel">Channel</button>
+  <button id="tunnel">Tunnel</button><button id="dam">Dam</button>
+  <button id="undoWater" title="Undo last brush stroke" aria-label="Undo last brush stroke">↶</button>
+  <button id="closeWater">Done</button>
+</div>
+<button id="roar" hidden title="Roar (R) · Enable island sounds to hear it"><kbd>R</kbd> Roar</button>
+<div id="aim" hidden></div>
+<div id="message" role="status"></div>
+<dialog id="settings">
+  <button class="disc" aria-label="Close settings" id="close">×</button>
+  <h2>World settings</h2>
+  <div class="columns">
+    <section class="graphics" aria-label="Graphics settings">
+      <label class="preset"><span>Graphics <small id="reach"></small></span><select id="quality">
+        <option value="auto">Automatic</option><option value="eco">Performance</option><option value="fine">High</option><option value="ultra">Ultra</option><option value="custom" disabled>Custom</option>
+      </select></label>
+      <label class="distance"><span>View distance <output id="horizonValue" for="horizon"></output></span><input id="horizon" type="range" aria-label="View distance"></label>
+      <label class="distance"><span>Individual trees <output id="treesValue" for="trees"></output></span><input id="trees" type="range" aria-label="Individual tree distance"></label>
+      <label class="distance"><span>Detailed branches <output id="nearValue" for="near"></output></span><input id="near" type="range" aria-label="Detailed branch distance"></label>
+      <label class="distance"><span>Grass &amp; shrubs <output id="lowValue" for="low"></output></span><input id="low" type="range" aria-label="Grass and shrub distance"></label>
+      <label>Ground cover<select id="density"><option value="1">Standard</option><option value="1.5">Lush</option><option value="2">Dense</option></select></label>
+      <label>Reflections &amp; fine shading<input id="effects" type="checkbox"></label>
+      <label><span>Show frame rate <small class="shortcut">F3</small></span><input id="showFps" type="checkbox" checked></label>
+    </section>
+    <section class="play" aria-label="Play and test">
+      <div id="hardware">
+        <div class="readings"><span id="device"></span><span id="resolution"></span></div>
+        <div id="result" role="status" hidden></div>
+        <button id="runFlight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L20 12 7 20Z" fill="currentColor"/></svg>Test flight <span>8 s</span></button>
+      </div>
+      <label>Look sensitivity<input id="sensitivity" type="range" min="0.35" max="2" step=".05" value="1"></label>
+      <details><summary>How to play</summary>
+      <p id="controls">Drag to look around or double-click for mouse capture. Press Esc to release. Press M for the world atlas. Use WASD to move, Shift to hurry and Space to jump. When flying or swimming, Space rises and C dives. Swim into deep water or choose Lagoon reef on the map. Visit Waterworks to dig channels or T. rex beach to try the roar.</p>
+      </details>
+      <button id="last" hidden>Fly to last edit</button>
+      <button id="home">Return to the overlook</button>
+      <button id="save">Save a playable copy</button>
+      <p class="saveHint">Save before closing to keep the land and water levels. Graphics start on Automatic each time.</p>
+    </section>
+  </div>
+  <button id="resume">Back to the world</button>
+</dialog>
+<dialog id="trial" aria-label="Pine valley test flight">
+  <div><span id="trialText">Preparing flight…</span><button id="stopFlight">Cancel</button></div>
+  <progress id="flightProgress" max="8" value="0" aria-label="Flight progress"></progress>
+</dialog>
+<div id="loading" role="status"><h2>Fernfall</h2><p>Growing the world…</p></div>
+<!-- Third-party notices
+@license
+-->
+<script>@js</script>
+</body></html>
