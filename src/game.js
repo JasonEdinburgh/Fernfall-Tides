@@ -1,5 +1,5 @@
 import {createBrushPanel} from './brush-panel.js';
-import {areaEntry,dimensions} from './earthworks.js';
+import {areaEntry,roundEntry,dimensions} from './earthworks.js';
 import {createAreaPreview} from './area-preview.js';
 import {makePicker} from './picking.js';
 import {createPour} from './tools.js';
@@ -44,7 +44,7 @@ function start(){
   document.querySelector('#brand p').textContent=island.subtitle;
   if(mobile){
     body.classList.add('mobile');
-    $('controls').textContent='Drag the left stick to move. Swipe to look around. Tap the map to travel to the reef, T. rex or Waterworks. Swim into deep water and use the arrows to dive or rise. Tap Fly and use the arrows to change altitude. In Sculpt, tap the land to dig, build or pour water. Drag shapes or tap two corners. As a T. rex, hold Run while steering, or tap Sidestep to change the stick. Pinch to zoom.';
+    $('controls').textContent='Drag the left stick to move. Swipe to look around. Tap the map to travel to the reef, T. rex or Waterworks. Swim into deep water and use the arrows to dive or rise. Tap Fly and use the arrows to change altitude. In Sculpt, tap the land to dig, build or pour water. Tap repeatedly with a round brush or tap two corners for a rectangle. As a T. rex, hold Run while steering, or tap Sidestep to change the stick. Pinch to zoom.';
   }
   const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',alpha:false});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.087,6700);
@@ -272,7 +272,7 @@ function start(){
   const point=new T.Vector3(),reach=190,cast=makePicker(terrain,camera,reach);
   const marker=new T.Mesh(new T.SphereGeometry(1,32,20),new T.MeshBasicMaterial({transparent:true,opacity:.27,depthWrite:false,color:0xffce76}));
   scene.add(marker);marker.visible=false;marker.renderOrder=10;
-  let pointer=null,first=null;
+  let pointer=null,first=null,repeat=null;
   const pour=createPour(scene,terrain,hydro);
   const survey=createAreaPreview(scene,terrain);
   const tools=createBrushPanel(tool=>{
@@ -282,9 +282,9 @@ function start(){
     marker.visible=false;
     $('message').classList.remove('show');
   });
-  const isArea=()=>tools.tool!=='pour'&&tools.tool!=='dig'&&tools.tool!=='build';
+  const isArea=()=>!tools.round&&tools.tool!=='pour'&&tools.tool!=='dig'&&tools.tool!=='build';
   function cancelArea(){
-    first=null;
+    first=repeat=null;
     if(drag?.drawing)drag=null;
     $('cancelArea').hidden=true;
     survey.hide();tools.feedback('');
@@ -297,6 +297,30 @@ function start(){
     // cave floor to a point on the unseen roof above the player.
     if(y>point.y+.6&&terrain.density(x,point.y+.45,z)<-.05)return null;
     return {x,z,y};
+  }
+  // The same screen ray hits a different point after a rise or cut. Keep
+  // the centre fixed for repeat taps until the player aims somewhere else.
+  function brushPoint(p){
+    if(!p)return null;
+    if(repeat){
+      const {x,z,px,py,eye,heading,tilt,w,h}=repeat;
+      if(Math.hypot(p.x-px,p.y-py)<=(mobile?10:2)&&heading===yaw&&tilt===pitch&&
+        w===innerWidth&&h===innerHeight&&eye.distanceToSquared(pos)<.01){
+        const centre={x,z,y:terrain.height(x,z)};
+        if(pos.distanceTo(centre)<=reach)return centre;
+      }
+      repeat=null;
+    }
+    return terrainPoint(p);
+  }
+  function brushStamp(p){
+    const centre=brushPoint(p);
+    if(!centre)return notify('Aim at open ground · Use Dig or Build inside caves');
+    const {x,z}=centre;
+    const entry=roundEntry(tools.tool,centre,tools.brushRadius,tools.brushStep);
+    if(!stampAt(entry))return;
+    repeat={x,z,px:repeat?.px??p.x,py:repeat?.py??p.y,eye:pos.clone(),
+      heading:yaw,tilt:pitch,w:innerWidth,h:innerHeight};
   }
   function selection(b){
     if(!b||!first)return null;
@@ -352,6 +376,7 @@ function start(){
     mode();
   }
   function stamp(p){
+    if(tools.round)return brushStamp(p);
     if(!pick(p))return notify('Aim at closer ground');
     if(tools.tool==='pour'){
       if(!pour(point.x,point.y,point.z,+$('radius').value))notify('Aim at open ground to drop water');
@@ -616,7 +641,11 @@ function start(){
       lighting.update(renderTime,camera);marker.visible=false;
       if(testing||!rider.active)adjustDepth(camera,terrain);
       water.update(renderTime,camera,reflections?'fine':'eco');
-      if(!testing&&edit&&isArea()){
+      if(!testing&&edit&&tools.round){
+        const centre=brushPoint(drag&&(drag.lookOnly||drag.d>3)?null:pointer);
+        if(centre)survey.circle(centre,tools.tool,tools.brushRadius);
+        else survey.hide();
+      }else if(!testing&&edit&&isArea()){
         aimArea(drag&&!drag.drawing?null:pointer);
       }else if(!testing&&edit&&!mobile&&pointer&&!drag&&pick(pointer)){
         marker.position.copy(point);marker.scale.setScalar(+$('radius').value);marker.visible=true;

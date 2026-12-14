@@ -101,6 +101,7 @@ try {
   const tap=(x,y)=>touch?page.touchscreen.tap(x,y):page.mouse.click(x,y);
   for(const tool of ['wall','rim','level','raise','lower']){
     await click('#'+tool);
+    if(tool==='level')await click('#rectangle');
     if(touch){await tap(...a);await tap(...b);}
     else{
       await page.mouse.move(...a);await page.mouse.down();await page.mouse.move(...b,{steps:5});

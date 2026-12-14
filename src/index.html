@@ -17,12 +17,12 @@
     <span id="clockText">16:30</span><span id="skyLabel">Breezy</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>
   </button>
   <div id="weatherPanel" hidden>
-    <div><h3>Time of day</h3><label><input id="cycle" type="checkbox"> Run clock</label></div>
+    <div><h3>Time of day</h3><label><input id="cycle" type="checkbox" checked> Run clock</label></div>
     <input id="hour" type="range" min="0" max="1439" step="1" value="990" aria-label="Time in minutes since midnight">
     <div class="times"><button data-hour="6.25">Dawn</button><button data-hour="12">Noon</button><button data-hour="17.8">Sunset</button><button data-hour="0">Night</button></div>
-    <h3>Weather</h3>
+    <div><h3>Weather</h3><label><input id="autoWeather" type="checkbox" checked> Automatic</label></div>
     <div class="conditions"><button data-weather="clear" aria-pressed="false">Clear sky</button><button data-weather="fair" aria-pressed="true">Breezy</button><button data-weather="ahead" aria-pressed="false">Storm ahead</button><button data-weather="here" aria-pressed="false">Rain here</button></div>
-    <p>Storms drift across the land. Turn on island sounds to hear rain and thunder.</p>
+    <p>Automatic weather brings sunshine, breezes and passing showers. Pick a forecast to take over. Storm ahead and Rain here include lightning and thunder.</p>
   </div>
 </section>
 <div id="brand"><h1>Fernfall</h1><p>Horizons</p></div>
@@ -96,7 +96,7 @@
       <label>Look sensitivity<input id="sensitivity" type="range" min="0.35" max="2" step=".05" value="1"></label>
       <details><summary>How to play</summary>
       <p id="controls">Drag to look around or double-click for mouse capture. Press Esc to release. Press M for the world atlas. Use WASD to move, Shift to hurry and Space to jump. When flying or swimming, Space rises and C dives. Swim into deep water or choose Lagoon reef on the map. Visit Waterworks to dig channels or T. rex beach to try the roar.</p>
-      <p>Press V to change between explorer and T. rex. Use Sculpt to build a course. Drag across the ground to draw a wall or shape, or select both ends. Flatten uses the height of your first corner. Pour drops water. Undo changes the land, so water can keep flowing.</p>
+      <p>Press V to change between explorer and T. rex. In Sculpt, tap the same spot to raise or lower the land in steps. Flatten matches the centre height. Smooth softens ridges and dips. Choose Rectangle to use two corners, or drag to draw a wall. Pour drops water. Undo changes the land, so water can keep flowing.</p>
       <p>As a T. rex, steer with A and D, run with Shift + W, brake with S and sidestep with Q and E. Drag to orbit, scroll to zoom, double-click to centre. C changes the view. R roars, B opens Sculpt, L slows time, F shows footwork and X resets your run.</p>
       </details>
       <details id="rexSettings"><summary>Play as a T. rex</summary>

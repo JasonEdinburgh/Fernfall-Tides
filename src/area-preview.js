@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {coreFraction} from './earthworks.js';
 
 // The guides only draw in the colour pass. In particular a grading plane
 // remains visible inside a hill and never changes the water or picking depth.
@@ -77,6 +78,42 @@ export function createAreaPreview(scene,terrain){
     }
     finish();
   }
+  // Follow the current surface, including the two sides of a ridge. The
+  // dashed inner ring marks full strength, the narrow outline the last
+  // point of the taper. Guide vertices never enter the terrain picker.
+  function circle({x,y,z},kind,radius){
+    const next=[kind,x,z,radius,terrain.revision].join('/');
+    if(key===next&&group.visible)return;
+    key=next;
+    const wash=kind==='raise'?amber:kind==='lower'?blue:mint;
+    const light=kind==='raise'?honey:kind==='lower'?sky:ice;
+    const n=64,stroke=max(.055,radius*.012);
+    const centre=[x,y+.05,z];
+    let inner=Array(n).fill(centre);
+    for(const fraction of [.32,coreFraction,.82,1]){
+      const outer=[];
+      for(let i=0;i<n;i++){
+        const angle=i*2*PI/n;
+        const a=x+cos(angle)*radius*fraction,b=z+sin(angle)*radius*fraction;
+        outer.push([a,terrain.height(a,b)+.05,b]);
+      }
+      for(let i=0;i<n;i++){
+        const j=(i+1)%n,a=outer[i],b=outer[j];
+        quad(inner[i],inner[j],b,a,wash,fraction<=coreFraction?.18:fraction===1?.04:.11);
+        if(fraction===1){
+          edge(a,b,stroke*2.7,ink,.65);
+          edge(a,b,stroke,light,1);
+          line(a,b,light);
+        }else if(fraction===coreFraction&&i%2===0){
+          edge(a,b,stroke*1.35,ink,.45);
+          line(a,b,white,.94);
+        }
+      }
+      inner=outer;
+    }
+    handle(x,y+.07,z,min(.56,radius*.085),light);
+    finish();
+  }
   function show(entry){
     const [,top,,,,s]=entry;
     const {ax,az,bx,bz,kind,width}=s;
@@ -141,5 +178,5 @@ export function createAreaPreview(scene,terrain){
     handle(ax,top,az,size,light);handle(bx,top,bz,size*1.16,white);
     finish();
   }
-  return {show,anchor,hide};
+  return {show,anchor,circle,hide};
 }

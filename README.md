@@ -1,12 +1,14 @@
 # Fernfall Horizons · Tides
 
-**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.7.1/Fernfall-Tides-Rampage-071-Player.zip)** · [Get the source kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.7.1/Fernfall-Tides-Rampage-071-Kit.zip) · [Previous release](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.7.0)
+**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.8.0/Fernfall-Tides-080-Player.zip)** · [Get the source kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.8.0/Fernfall-Tides-080-Kit.zip) · [Previous release](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.7.1)
 
 Extract the ZIP and open **Fernfall-Tides.html** in a browser with WebGL 2 and hardware acceleration. The game runs offline. Keep Trails and your previous saves alongside it. No account or installation is required to play.
 
 **Building a game?** The repository contains the source. Run `npm ci` and `npm run build` to create the HTML. Start with `myGame` in [src/island.js](src/island.js) and read the [game hooks](#game-hooks) for water, weather and dinosaur interactions.
 
-## Rampage · 0.7.1
+## Rampage · 0.8.0
+
+**Try a hill climb.** Pick **Charge through the meadow**, press **B**, then choose **Raise**. Leave Radius at 12 m and Step at 1 m. Click the same spot three times. Press **V** and walk up the hill. For a shallower slope, use a larger brush or smaller steps.
 
 **For a clearer run**, open the gear and try **Tree density** at **25%**. The slider thins the forest all the way to the horizon. Set it to **0%** for open terrain or **100%** to bring every tree back in its original spot. Grass, shrubs and rocks have separate controls. Switching graphics presets keeps your choice until you close or reload the page.
 
@@ -31,7 +33,12 @@ The T. rex can step up low ledges, climb slopes and wade in shallow water. Switc
 
 ## Build a course and fill a pool
 
-Open **Sculpt**. Dig and Build work on individual points, including inside caves. For **Wall**, drag a line or tap both ends. **Enclose** builds four walls. **Raise**, **Lower** and **Flatten** use opposite corners of a rectangle. The first corner gives the reference height. Use right-drag to look around on a PC, or switch to Dig to look around on a phone. Cancel a first point with **Cancel** or Escape. Each completed shape is one undo.
+Open **Sculpt**. **Raise**, **Lower** and **Flatten** start with a round brush. The dashed ring marks the centre where the brush acts at full strength. The effect tapers to zero at the outer edge. On a touch screen, hold a finger still to see the brush and lift it to apply. Drag to look around.
+
+- **Raise** lifts low ground to the centre height plus one step. **Lower** cuts high ground to the centre height minus one step. Click or tap the same spot again to build a taller hill or dig deeper. Each press gets its own undo. A tall hill with a small radius can still be very steep.
+- **Flatten** levels the middle to the height you point at. **Smooth** blends each point towards the surrounding heights. For a softer bank, put the middle of the brush across the sharp edge and tap a few times.
+- **Rectangle** brings back the two-corner tools. Drag or tap opposite corners. The first corner sets the reference height. Right-drag to look around on a PC. Cancel a first point with **Cancel** or Escape.
+- **Dig** and **Build** work on individual points, including inside caves. For **Wall**, drag a line or tap both ends. **Enclose** builds four walls.
 
 Try **Lower** at 3 m depth on a flat hillside. Choose **Pour**, set the radius and tap the open ground in the pit. Each tap drops a sphere's worth of water. At a 3 m radius that is about 113 cubic metres. Cut a lower outlet and watch it drain. Pour fills the top opening exposed to the sky. Water enters the simulation immediately, even during the splash. Undo changes the land only. The water keeps flowing, including through a newly opened gap.
 
@@ -75,11 +82,13 @@ The dinosaurs use fixed routes. They have no general pathfinding or collision wi
 
 ## See the weather
 
-1. Click the clock at the top left or press **T**. Pick **Sunset**. Watch the change in the waterfall, lagoon, shadows and hills. Drag the slider through twilight or select **Run clock** for a four-minute day.
+The clock and automatic weather start on. A full day takes four minutes of play. Clear skies, breezes and passing showers come and go independently of the time. The automatic showers have no lightning.
+
+1. Click the clock at the top left or press **T**. Pick **Sunset**. Watch the change in the waterfall, lagoon, shadows and hills. Moving the slider or picking a time pauses the clock. Select **Run clock** to resume.
 2. Select **Noon** and close the panel. Enable the speaker at the bottom right for island sounds. On a phone the speaker is at the top right.
 3. Press **F** and hold **Shift + Space** for three seconds to rise above the palms. Choose **Storm ahead** to place a shower about a kilometre in front of you. It drifts toward your starting point. The readout shows the distance to the centre.
 4. Look toward the storm and fly with **Shift + W**. Listen for rain, watch the water, and notice how long it takes to hear thunder after each flash. Try flying straight through the storm. **Rain here** brings a new shower to your location immediately. Storms include occasional lightning flashes.
-5. For a dry sky choose **Clear sky** or **Breezy**. The first has a few light clouds. The second has more cloud cover and wind.
+5. For a dry sky choose **Clear sky** or **Breezy**. The first has a few light clouds. The second has more cloud cover and wind. Choosing weather turns off automatic changes. Select **Automatic** to resume them.
 
 Only one storm is active at a time. Choosing another places a fresh one. Clouds are rendered overhead. The flight ceiling remains below the cloud base. Time, weather and the sound setting reset on reopening. **Settings → Save a playable copy** still includes the game rules, seed, sculpting edits and water levels.
 

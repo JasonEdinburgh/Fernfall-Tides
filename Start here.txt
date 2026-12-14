@@ -1,4 +1,4 @@
-Fernfall Horizons · Tides 0.7.1 · Rampage
+Fernfall Horizons · Tides 0.8.0 · Rampage
 
 Open Fernfall-Tides.html in a browser with hardware acceleration. On a PC,
 that single file is all you need. Keep your older saved worlds too.
@@ -24,8 +24,12 @@ As the T. rex
   The dinosaur can wade. Choose Explore to swim.
 
 Make a course
-  Drag a wall or tap its two ends. Drag a rectangle to enclose, flatten,
-  raise or lower the land. The first corner sets the reference height.
+  Try Raise. Tap the same spot a few times to grow a hill. Lower digs
+  a hollow. A bigger Radius and a smaller Step make gentler slopes.
+  Flatten levels the middle of the circle. Tap Smooth on a sharp edge
+  to round it off. Undo takes back one tap at a time.
+  Choose Rectangle to use two corners for Raise, Lower or Flatten.
+  Drag a wall or tap its two ends. Enclose makes four walls.
   Lower a patch, then choose Pour and tap inside to fill it with water.
   Undo changes the land. Water that has fallen stays in the world.
   Choose Be T. rex to try your course.
@@ -60,7 +64,9 @@ These are real edits at the lagoon. Try them in a fresh copy first.
 
 Move with WASD. Hold Shift to speed up. Drag to look. F toggles flight.
 E opens Sculpt. Choose Build or Dig. Ctrl+Z undoes a stroke.
-T or the clock controls time and weather. Storms include lightning flashes.
+The day lasts four minutes. Sunshine, breezes and showers come and go.
+Press T or tap the clock to pick a time or the weather. Use Run clock
+and Automatic to resume. Manual storms include lightning flashes.
 F3 toggles the frame rate.
 
 Use the gear and Save a playable copy before closing. Reopen the downloaded

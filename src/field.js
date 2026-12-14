@@ -1,5 +1,5 @@
 import {createClimate} from './climate.js';
-import {compileArea,coverage,distanceToPlan} from './earthworks.js';
+import {compileArea,coverage,distanceToPlan,smoothTarget} from './earthworks.js';
 const {floor, min, max, abs, sqrt, sin} = Math;
 const sat = x => min(1, max(0, x));
 const cubic = t => t*t*(3 - 2*t);
@@ -118,7 +118,8 @@ export function createField(seed) {
         const w=coverage(e.plan,x,z);
         if(w===0)continue;
         const old=topY??(local||span?surfaceBefore():h);
-        const next=e.plan.kind==='level'?e.y:e.plan.kind==='lower'?min(old,e.y):max(old,e.y);
+        const next=e.smooth?mix(old,e.smooth(x,z),.72):
+          e.plan.kind==='level'?e.y:e.plan.kind==='lower'?min(old,e.y):max(old,e.y);
         const top=w===1?next:mix(old,next,w);
         if(abs(top-old)<1e-8)continue;
         topY=top;
@@ -215,13 +216,30 @@ export function createField(seed) {
     for(let a=floor((e.x-rx)/B);a<=floor((e.x+rx)/B);a++)
     for(let b=floor((e.z-rz)/B);b<=floor((e.z+rz)/B);b++){
       const id=key(a,b), list=buckets.get(id)||[];
-      if(remove)list.pop();else list.push(e);
+      if(e.replaces)list[list.length-1]=remove?history.at(-1):e;
+      else if(remove)list.pop();
+      else list.push(e);
       if(list.length)buckets.set(id,list);else buckets.delete(id);
     }
   }
   function edit(x,y,z,radius,add,shape){
     const e={x,y,z,radius,add};
-    if(shape){e.shape=shape;e.plan=compileArea(shape);}
+    if(shape){
+      e.shape=shape;e.plan=compileArea(shape);
+      if(shape.round){
+        if(shape.kind==='smooth')e.smooth=smoothTarget(e,ground);
+        // Repeated presses on the same circle move one terrace. Apply
+        // the latest target to the original ground, otherwise each pass
+        // would blend the rim again and turn a gradual slope into a lip.
+        // Only the query index replaces the last stroke. Undo and saved
+        // copies still have every press in chronological order.
+        const prev=history.at(-1);
+        e.replaces=prev?.shape?.round&&prev.shape.kind===shape.kind&&
+          x===prev.x&&z===prev.z&&radius===prev.radius&&
+          (shape.kind==='raise'&&y>=prev.y||shape.kind==='lower'&&y<=prev.y||
+           shape.kind==='level'&&y===prev.y);
+      }
+    }
     history.push(e);index(e,false);return true;
   }
   function undo(){

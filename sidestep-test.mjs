@@ -3,7 +3,7 @@ import * as T from 'three';
 import {createPlayer} from './src/sidestep/player.js';
 import {createField} from './src/field.js';
 import {createHydro} from './src/hydro.js';
-import {areaEntry} from './src/earthworks.js';
+import {areaEntry,roundEntry} from './src/earthworks.js';
 
 // Only the footprint decal uses a canvas. No rendering is needed for the
 // numerical checks on the actual field, water, bones, controller and camera.
@@ -80,6 +80,18 @@ for(const mobile of [false,true]){
   }
   function undo(){
     const e=terrain.undo();hydro.refresh(e.x,e.y,e.z,e.radius,!e.add,e.shape);player.invalidate();
+  }
+  // Cross both banks of a hill and a dip on foot with the default brush.
+  for(const kind of ['raise','lower']){
+    const x=-917,z=401,base=terrain.height(x,z);
+    for(let i=0;i<3;i++)stamp(roundEntry(kind,at(x,z),12,1));
+    assert(player.enter(x,381,Math.PI));
+    tick(480,walk);
+    assert(!p.fall&&Math.abs(p.z-z)<2);
+    assert(Math.abs(p.y-base-(kind==='raise'?3:-3))<.02);
+    tick(420,walk);
+    assert(!p.fall&&p.z>z+12,'T. rex could not cross the tapered bank');
+    undo();undo();undo();
   }
   assert(player.enter(0,43,0));
   stamp(areaEntry('wall',at(-5,34),at(5,34),9,2));

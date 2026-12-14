@@ -1,4 +1,12 @@
-# Fernfall Horizons · Tides 0.7.1
+# Fernfall Horizons · Tides 0.8.0
+
+## Round brushes and weather
+
+- `npm run test:round` checks the flat centre, tapered rim, repeated taps, smoothing across an existing edge, caves, water, undo and saved worlds. It also exercises the controls with a mouse and emulated touch in Chromium. A physical phone remains untested.
+- `npm run test:play` includes those checks, the older rectangular tools and a T. rex crossing a three-metre hill and hollow in the meadow. Both use three one-metre steps and a twelve-metre radius. Taller hills with the same radius get steeper.
+- `npm run test:weather` advances the simulation through two days. It checks passing showers, separate clock and weather controls, manual choices and pauses during settings and test flights.
+
+## 0.7.1 measurements
 
 ## Tree density and water after sculpting
 
