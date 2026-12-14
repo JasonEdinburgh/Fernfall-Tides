@@ -14,7 +14,7 @@ const touch={
 };
 export function profile(mobile,quality='auto'){
   const lighting=quality!=='eco',fine=lighting&&(!mobile||quality!=='auto');
-  return {density:1,effects:fine,reflections:fine,clouds:lighting,shadows:lighting,
+  return {density:1,treeDensity:100,effects:fine,reflections:fine,clouds:lighting,shadows:lighting,
     ...(mobile?touch:desktop)[quality]};
 }
 

@@ -633,7 +633,7 @@ export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quali
   }
   group.name='World vegetation';scene.add(group);
   const map=atlas(), models=rng(529487);
-  let {trees:far,near,low,density=1}=quality;
+  let {trees:far,near,low,density=1,treeDensity=100}=quality;
   const meshSets={}, distant={};
   function pair(a,b,c,d){
     const ranges=new THREE.Vector4(a,b,c,d);
@@ -771,9 +771,19 @@ export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quali
         ['palm',14,29,.87,3.8],['cycad',-10.9,34,.72,.24],['cycad',7.9,36,.57,1.4]
       ])list.push(itemAt(R,name,x,z,size,terrain.sample(x,z).h,angle));
     }
-    const farEntries=[];
-    for(const item of list)distant[item.name].add(item,farEntries);
-    return {list,farEntries};
+    // Independent ranks leave the planting streams untouched, including the
+    // hand-placed palms and the extra trees on the cliffs above the lagoon.
+    for(const item of list)item.rank=(areaSeed(seed^0x9e3779b9,Math.floor(item.x*16),Math.floor(item.z*16))>>>0)%100;
+    const cell={list,farEntries:[]};
+    plantTrees(cell);
+    return cell;
+  }
+  function plantTrees({list,farEntries,nearEntries}){
+    for(const item of list){
+      if(item.rank>=treeDensity)continue;
+      distant[item.name].add(item,farEntries);
+      if(nearEntries)meshSets[item.name].add(item,nearEntries);
+    }
   }
 
   function cliffGarden(cx,cz,list){
@@ -949,7 +959,7 @@ export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quali
     }
     if(d<=near+pad&&!cell.nearEntries){
       cell.nearEntries=[];
-      for(const item of cell.list)meshSets[item.name].add(item,cell.nearEntries);
+      for(const {item} of cell.farEntries)meshSets[item.name].add(item,cell.nearEntries);
     }
     if(inGarden(cx,cz,d)&&!cell.cliffs){
       cell.cliffs=[];
@@ -1042,6 +1052,14 @@ export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quali
   }
   function setDetail(q){
     near=q.near;far=q.trees;low=q.low;density=q.density??1;
+    if(treeDensity!==(q.treeDensity??100)){
+      treeDensity=q.treeDensity??100;
+      for(const cell of canopies.values()){
+        drop(cell.farEntries);cell.farEntries.length=0;
+        if(cell.nearEntries){drop(cell.nearEntries);cell.nearEntries.length=0;}
+        plantTrees(cell);
+      }
+    }
     hi.ranges.set(-2,-1,.64*near,near);
     lo.ranges.set(.64*near,near,far*.71,far);
     shrubMat.ranges.set(-3,-1,.69*low,low);
@@ -1069,12 +1087,16 @@ export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quali
     const r2=(radius+2)**2;
     for(const c of canopies.values()){
       if(Math.hypot(c.x-x,c.z-z)>radius+58)continue;
+      // Refit even the hidden roots so raising the slider after a sculpt
+      // or undo brings them back on the new ground.
+      for(const item of c.list)if((item.x-x)**2+(item.z-z)**2<=r2)
+        item.y=terrain.height(item.x,item.z)+item.sink;
       for(const entries of [c.farEntries,c.nearEntries,c.lowEntries,c.cliffs]){
         if(!entries)continue;
         for(const ref of entries){
           const item=ref.item;
           if((item.x-x)**2+(item.z-z)**2>r2)continue;
-          item.y=terrain.height(item.x,item.z)+item.sink;
+          if(entries===c.lowEntries||entries===c.cliffs)item.y=terrain.height(item.x,item.z)+item.sink;
           ref.batch.pose(ref);
         }
       }

@@ -126,8 +126,14 @@ export function canopyLayer(field,viewer,settings,wx){
     uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),...landUniforms(wx),viewer,extent},
     vertexShader,fragmentShader,fog:true,transparent:true,depthWrite:true
   });
+  const patches=new Map();
+  let treeDensity=100;
   function setDetail(q){
     extent.value.set(q.trees*.60,q.trees*.93,q.horizon);
+    if(treeDensity!==(q.treeDensity??100)){
+      treeDensity=q.treeDensity??100;
+      for(const [g,counts] of patches)g.instanceCount=counts[treeDensity];
+    }
   }
   setDetail(settings);
   // A fixed world lattice identifies each clump independent of the current
@@ -136,7 +142,7 @@ export function canopyLayer(field,viewer,settings,wx){
   function populate(mesh,x,z,step){
     const {position,target}=mesh.geometry.attributes;
     const pos=position.array,t=target.array;
-    const anchors=[],dims=[],colours=[],A=[],B=[],C=[];
+    const anchors=[],dims=[],colours=[],A=[],B=[],C=[],ranks=[];
     const width=16*step,endX=x+width,endZ=z+width;
     for(let X=x;X<endX;X+=8)for(let Z=z;Z<endZ;Z+=8){
       let state=Math.imul(X>>3,0x632be5ab)^Math.imul(Z>>3,0x7f4a7c15)^field.seed;
@@ -162,6 +168,7 @@ export function canopyLayer(field,viewer,settings,wx){
       const angle=random()*6.283185;
       const radius=(conifer?3.9:5.25)*(.8+.53*random())*(1-.28*q.high);
       const height=(conifer?13.5:q.swamp>.36?8.2:11)*(.76+.47*random())*(1-.4*q.high);
+      ranks.push(Math.floor(random()*100));
       anchors.push(wx,floor,wz,1/step);
       dims.push(radius,height,Math.cos(angle),Math.sin(angle));
       const rgb=pink?[.73,.22,.30]:conifer?[.027,.145,.081]:q.dry>.32?[.23,.26,.058]:
@@ -170,11 +177,26 @@ export function canopyLayer(field,viewer,settings,wx){
       A.push(pos[a],pos[a+2],s*t[a],t[a+2]); B.push(pos[b],pos[b+2],r*t[b],t[b+2]); C.push(pos[c],pos[c+2],w*t[c],t[c+2]);
     }
     if(!anchors.length)return;
+    // Pack the six attributes in the same seeded order once. Moving the
+    // slider then changes only the number of instances drawn on each tile.
+    // The largest tile holds 64 × 64 clumps on the eight-metre lattice.
+    const counts=new Uint16Array(101);
+    for(const rank of ranks)counts[rank+1]++;
+    for(let i=1;i<=100;i++)counts[i]+=counts[i-1];
+    const next=counts.slice();
+    const slots=ranks.map(rank=>next[rank]++);
     const g=new T.InstancedBufferGeometry();
     g.setAttribute('position',shape.position.clone());g.setIndex(shape.index.clone());
-    for(const [name,values] of [['anchor',anchors],['dimensions',dims],['tint',colours],['offsetA',A],['offsetB',B],['offsetC',C]])
-      g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(values),4));
-    g.instanceCount=anchors.length/4;
+    for(const [name,values] of [['anchor',anchors],['dimensions',dims],['tint',colours],['offsetA',A],['offsetB',B],['offsetC',C]]){
+      const packed=new Float32Array(values.length);
+      for(let i=0;i<slots.length;i++){
+        const k=slots[i]*4,j=i*4;
+        packed[k]=values[j];packed[k+1]=values[j+1];packed[k+2]=values[j+2];packed[k+3]=values[j+3];
+      }
+      g.setAttribute(name,new T.InstancedBufferAttribute(packed,4));
+    }
+    patches.set(g,counts);
+    g.instanceCount=counts[treeDensity];
     g.boundingSphere=mesh.geometry.boundingSphere.clone();g.boundingSphere.radius+=28;
     const canopy=new T.Mesh(g,material);
     canopy.name='Forest canopy';canopy.renderOrder=1;
@@ -193,7 +215,7 @@ export function canopyLayer(field,viewer,settings,wx){
       }
       if(dirty)for(const offset of [offsetA,offsetB,offsetC])offset.needsUpdate=true;
     };
-    mesh.geometry.addEventListener('dispose',()=>g.dispose());
+    mesh.geometry.addEventListener('dispose',()=>{patches.delete(g);g.dispose();});
   }
   return {populate,setDetail};
 }

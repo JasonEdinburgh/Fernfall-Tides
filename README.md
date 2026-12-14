@@ -1,12 +1,14 @@
 # Fernfall Horizons · Tides
 
-**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.7.0/Fernfall-Tides-Rampage-Player.zip)** · [Get the source kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.7.0) · [Previous release](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.6.0)
+**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.7.1/Fernfall-Tides-Rampage-071-Player.zip)** · [Get the source kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.7.1/Fernfall-Tides-Rampage-071-Kit.zip) · [Previous release](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.7.0)
 
 Extract the ZIP and open **Fernfall-Tides.html** in a browser with WebGL 2 and hardware acceleration. The game runs offline. Keep Trails and your previous saves alongside it. No account or installation is required to play.
 
 **Building a game?** The repository contains the source. Run `npm ci` and `npm run build` to create the HTML. Start with `myGame` in [src/island.js](src/island.js) and read the [game hooks](#game-hooks) for water, weather and dinosaur interactions.
 
-## Rampage · 0.7.0
+## Rampage · 0.7.1
+
+**For a clearer run**, open the gear and try **Tree density** at **25%**. The slider thins the forest all the way to the horizon. Set it to **0%** for open terrain or **100%** to bring every tree back in its original spot. Grass, shrubs and rocks have separate controls. Switching graphics presets keeps your choice until you close or reload the page.
 
 Press **V** or choose **Be T. rex** on the ground or while flying. You start on the surface at your location, or on nearby suitable land. Press **V** again to explore on foot. **B** takes you straight from the animal to a flying view with the sculpting tools open. Make a course, point the camera along it, then press **V** to run it. The original beach T. rex still walks its route.
 
@@ -32,6 +34,8 @@ The T. rex can step up low ledges, climb slopes and wade in shallow water. Switc
 Open **Sculpt**. Dig and Build work on individual points, including inside caves. For **Wall**, drag a line or tap both ends. **Enclose** builds four walls. **Raise**, **Lower** and **Flatten** use opposite corners of a rectangle. The first corner gives the reference height. Use right-drag to look around on a PC, or switch to Dig to look around on a phone. Cancel a first point with **Cancel** or Escape. Each completed shape is one undo.
 
 Try **Lower** at 3 m depth on a flat hillside. Choose **Pour**, set the radius and tap the open ground in the pit. Each tap drops a sphere's worth of water. At a 3 m radius that is about 113 cubic metres. Cut a lower outlet and watch it drain. Pour fills the top opening exposed to the sky. Water enters the simulation immediately, even during the splash. Undo changes the land only. The water keeps flowing, including through a newly opened gap.
+
+Raising a terrace in open water lets the displaced water escape to sea. A sealed pool keeps its water and can overflow if you raise its floor. Large edits can take a moment to build. During a very large flood the water may briefly run more slowly so you can keep playing.
 
 Use **Save a playable copy** before closing. It keeps sculpted shapes and water levels, including water poured on untouched ground. Reopening starts you at the overlook in Explorer. A run, camera, scale colour and graphics choices are temporary. Keep the downloaded file separate from the build. Old HTML saves remain playable with their own version of the game.
 

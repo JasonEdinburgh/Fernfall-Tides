@@ -1,12 +1,13 @@
 {
   "name": "fernfall-tides-preview",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node terrain-test.mjs && node depth-test.mjs && node test.mjs && node test.mjs mobile && node forest-test.mjs && node water-test.mjs",
-    "test:water": "node flow-test.mjs && node hydro-test.mjs",
+    "test": "node terrain-test.mjs && node depth-test.mjs && node test.mjs && node test.mjs mobile && node forest-test.mjs && node tree-density-test.mjs && node water-test.mjs",
+    "test:water": "node flow-test.mjs && node hydro-test.mjs && node runoff-test.mjs && node flow-mesh-test.mjs",
+    "bench:sculpt": "node sculpt-bench.mjs",
     "test:tides": "npm run test:water && node rex-test.mjs && node tides-test.mjs && node tides-test.mjs touch && node passage-test.mjs",
     "test:trails": "node walk-test.mjs && node trails-test.mjs && node trails-test.mjs touch",
     "test:weather": "node weather-test.mjs && node weather-test.mjs touch",

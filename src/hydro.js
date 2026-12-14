@@ -110,15 +110,23 @@ export function createHydro(terrain){
     }
     return edited;
   }
-  function advance(dt){
+  function advance(dt,now){
     let changed=edited;
     edited=false;
     // One world clock. Camera movement, atlas travel and patch joins must
     // not restart a remote pool or make it advance on a different timeline.
     elapsed+=Math.max(0,Math.min(dt,.1));
+    // A very large flood can take longer to compute than the time it
+    // simulates. Don't multiply that cost by running every overdue step
+    // before drawing the next frame. Keep a short backlog for recovery.
+    // Explicit advances without a real-time clock still run every step.
+    const catchingUp=now&&elapsed>=2*flowStep;
+    const start=catchingUp?now():0;
+    if(catchingUp)elapsed=Math.min(elapsed,.1);
     while(elapsed>=flowStep){
       elapsed-=flowStep;
       for(const p of patches)if(p.awake&&p.tick())changed=true;
+      if(catchingUp&&elapsed>=flowStep&&now()-start>=1000*flowStep)break;
     }
     return changed;
   }

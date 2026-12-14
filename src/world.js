@@ -51,7 +51,7 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
       const x=(i+.5)*stride,z=(j+.5)*stride;
       const y=terrain.hasEdits(x,z)?terrain.ground(x,z,1):terrain.sample(x,z,c).h;
       const index=((j%res+res)%res)*res+((i%res+res)%res);
-      data[index]=T.MathUtils.clamp((y+9)*25,0,255);
+      data[index]=T.MathUtils.clamp(Math.round((y+9)*25),0,255);
     }
     floorTex.needsUpdate=true;
   }
@@ -121,9 +121,13 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
         vec2 p=wp.xz; float t=waveTime;
         vec2 drift=vec2(0.);
         float speed=0.;
+        float coverage=1.;
         #ifdef FLOW_PATCH
           speed=min(3.,vFlow.z);
           drift=vFlow.xy/max(1.,speed);
+          // A draining film fades into the bank instead of leaving a
+          // solid reflection over nearly dry, coplanar ground.
+          coverage=smoothstep(.003,.03,vFlow.w);
         #endif
         vec3 eye=cameraPosition-wp;
         float dist=length(eye); eye/=dist;
@@ -164,7 +168,7 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
           float flicker=smoothstep(.68,.95,wave+.1*length(slope));
           vec3 ceiling=mix(vec3(.016,.16,.22),vec3(.11,.61,.66),wave)*light;
           ceiling+=vec3(.32,.54,.56)*flicker*wxDay;
-          gl_FragColor=vec4(ceiling,mix(1.,.24,windowLight));
+          gl_FragColor=vec4(ceiling,coverage*mix(1.,.24,windowLight));
           #include <colorspace_fragment>
           return;
         }
@@ -204,7 +208,7 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
         result+=beam*caustic*fine*vec3(.24,.32,.28)*(1.-smoothstep(.25,2.7,depth));
         result=mix(result,vec3(.88,1.,.95)*light,foam);
         result=mix(throughAir(result,dist),fogTint,smoothstep(.61*horizon,.94*horizon,dist));
-        gl_FragColor=vec4(result,clamp(.24+.68*smoothstep(-.2,2.8,depth)+foam+fres,.25,1.));
+        gl_FragColor=vec4(result,coverage*clamp(.24+.68*smoothstep(-.2,2.8,depth)+foam+fres,.25,1.));
         #include <colorspace_fragment>
       }`
   }));
@@ -245,26 +249,68 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
     mesh.geometry.dispose();mesh.geometry=new T.BufferGeometry();
     mesh.geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
   }
-  function sync(cam){
-    const {x,z}=cam.position,active=hydro.patches;
-    let rebuild=Math.max(Math.abs(oceanX-x),Math.abs(oceanZ-z))>360;
-    for(const [f,v] of patches)if(!active.includes(f)){
-      flowing.remove(v.surface);v.geometry.dispose();patches.delete(f);rebuild=true;
+  function tilesFor(f){
+    const tiles=[],size=64;
+    for(let j=0;j<f.nz;j+=size)for(let i=0;i<f.nx;i+=size){
+      const endX=i+size>=f.nx?f.nx+1:i+size,endZ=j+size>=f.nz?f.nz+1:j+size;
+      const x0=f.minX+Math.max(0,i-.5)*f.step,x1=f.minX+Math.min(f.nx,endX-.5)*f.step;
+      const z0=f.minZ+Math.max(0,j-.5)*f.step,z1=f.minZ+Math.min(f.nz,endZ-.5)*f.step;
+      tiles.push({i,j,endX,endZ,x:(x0+x1)/2,z:(z0+z1)/2,rx:(x1-x0)/2,rz:(z1-z0)/2});
     }
-    for(const f of active){
-      let v=patches.get(f);
-      if(!v){
-        v=createFlowMesh(f);
-        v.surface=new T.Mesh(v.geometry,localMaterial);
-        v.surface.name='Flowing water';v.surface.renderOrder=2;
-        v.surface.frustumCulled=false;flowing.add(v.surface);
-        v.revision=f.revision;patches.set(f,v);rebuild=true;
-      }
+    return tiles;
+  }
+  // Project the four view rays onto XZ. A horizontal wedge rules out
+  // whole tiles without assuming any height for a fresh pour or a cave.
+  // When looking almost straight up or down, keep all directions.
+  function viewWedge(cam){
+    cam.updateMatrixWorld();
+    const m=cam.matrixWorld.elements,p=cam.projectionMatrix.elements;
+    const fx=-m[8],fz=-m[10];
+    let lo=Infinity,hi=-Infinity;
+    for(let i=-1;i<=1;i+=2)for(let j=-1;j<=1;j+=2){
+      const a=(i+p[8])/p[0],b=(j+p[9])/p[5];
+      const x=fx+a*m[0]+b*m[4],z=fz+a*m[2]+b*m[6];
+      const forward=x*fx+z*fz;
+      if(forward<.00001)return null;
+      const slope=(x*fz-z*fx)/forward;
+      lo=Math.min(lo,slope);hi=Math.max(hi,slope);
+    }
+    return [[fz-lo*fx,-fx-lo*fz],[hi*fx-fz,hi*fz+fx]];
+  }
+  function sync(cam,order){
+    const {x,z}=cam.position,active=hydro.patches;
+    const wedge=active.length?viewWedge(cam):null;
+    function distant(f){
       const dx=Math.max(0,f.minX-x,x-f.minX-f.nx*f.step);
       const dz=Math.max(0,f.minZ-z,z-f.minZ-f.nz*f.step);
-      v.surface.visible=dx*dx+dz*dz<u.horizon.value**2;
-      if(v.surface.visible&&v.revision!==f.revision){
-        v.update();v.revision=f.revision;
+      return dx*dx+dz*dz>=u.horizon.value**2;
+    }
+    let rebuild=Math.max(Math.abs(oceanX-x),Math.abs(oceanZ-z))>360;
+    // The sea fills in again beyond the horizon. Never leave a cutout
+    // after evicting its local water, including when draw distance changes.
+    for(const [f,tiles] of patches)if(!active.includes(f)||distant(f)){
+      for(const t of tiles)if(t.surface){
+        flowing.remove(t.surface);t.mesh.geometry.dispose();
+      }
+      patches.delete(f);rebuild=true;
+    }
+    for(const f of active){
+      if(distant(f))continue;
+      if(!patches.has(f)){patches.set(f,tilesFor(f));rebuild=true;}
+      for(const t of patches.get(f)){
+        if(wedge&&wedge.some(([a,b])=>
+          a*(t.x-x)+b*(t.z-z)+Math.abs(a)*t.rx+Math.abs(b)*t.rz<-.001)){
+          if(t.surface)t.surface.visible=false;
+          continue;
+        }
+        if(!t.surface){
+          t.mesh=createFlowMesh(f,t.i,t.j,t.endX,t.endZ);
+          t.surface=new T.Mesh(t.mesh.geometry,localMaterial);
+          t.surface.name='Flowing water';t.surface.frustumCulled=false;
+          flowing.add(t.surface);
+        }else if(t.revision!==f.revision)t.mesh.update(t.revision);
+        t.revision=f.revision;t.surface.renderOrder=order;
+        t.surface.visible=t.mesh.geometry.drawRange.count>0;
       }
     }
     if(rebuild)coastline(x,z);
@@ -272,12 +318,11 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
   const plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4();
   let tick=0;
   function update(time,cam,quality){
-    sync(cam);
     // When looking up, composite foliage and falling water before the
     // underside. Otherwise their transparent passes appear as floating trees.
     const order=wx.underwater?15:2;
     mesh.renderOrder=order;flowing.renderOrder=wx.underwater?15:0;
-    for(const v of patches.values())v.surface.renderOrder=order;
+    sync(cam,order);
     scroll(cam.position.x,cam.position.z);u.waveTime.value=time;
     u.reflecting.value=quality!=='eco'&&cam.position.y>.38;
     if(!u.reflecting.value||tick++%3!==0&&Math.hypot(eye.x-cam.position.x,eye.z-cam.position.z)<6)return;

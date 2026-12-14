@@ -1,4 +1,23 @@
-# Fernfall Horizons · Tides 0.7.0
+# Fernfall Horizons · Tides 0.7.1
+
+## Tree density and water after sculpting
+
+I ran the same meadow charge in separate copies of the game with the full forest. Each row represents three seconds of running after loading the strokes. The test used Chromium on a GeForce RTX 4060 Ti, a 1280 × 720 window and the Performance preset. The results exclude the time to apply a stroke. These are large test shapes on seed 7321. Frame rates vary between runs.
+
+| Before starting the run | 0.7.0 average FPS | 0.7.1 average FPS |
+|---|---:|---:|
+| Untouched island | 136.2 | 141.1 |
+| Diagonal wall across water | 20.3 | 142.4 |
+| Flatten a 194 × 196 m area | 27.6 | 144.0 |
+| Lower the same area and let water flood in | 25.0 | 84.5 |
+
+An earlier wall run fell to 9.7 FPS, with about 80 ms per frame spent on water and less than 1 ms on the player. The wall created a rectangular grid with 186,624 water columns. Simulating the whole grid repeatedly and rebuilding its surface continued even when it was behind the camera. The new solver tracks where water can move. The renderer updates visible tiles when their water changes. All active pools still advance together. If water alone takes a full simulation step to compute, the game can defer further steps and limit the backlog.
+
+Run `npm run bench:sculpt` after building, or `node sculpt-bench.mjs path/to/previous.html` for another build with the same game hook. The timing columns give the 95th percentile frame time and the average time per frame in water simulation and player updates, in milliseconds. Use `node runoff-test.mjs --stress` for additional large terrain and flood cases.
+
+The tree checks count individual models and distant groups on desktop and emulated touch, including a trip down to 0% and back to 100%. The water checks cover displaced ocean water, sealed ponds, reversing flow, wet and dry tile edges, camera turns, a pool above a sea passage and recovery after a slow frame.
+
+## 0.7.0 baseline
 
 ## Rampage
 

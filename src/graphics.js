@@ -25,12 +25,13 @@ export function graphicsControls(mobile,renderer,onApply){
   const ranges=mobile?
     {horizon:[896,2816,16],trees:[320,656,8],near:[48,200,2],low:[24,112,1]}:
     {horizon:[1024,4096,32],trees:[416,896,8],near:[64,272,2],low:[32,160,1]};
+  ranges.treeDensity=[0,100,1];
   const mode=$('quality');
   const switches=['effects','reflections','clouds','shadows'];
   const land=['density',...Object.keys(ranges)];
   let active=profile(mobile);
   function output(key){
-    const value=distance(key,+$(key).value);
+    const value=key==='treeDensity'?$(key).value+'%':distance(key,+$(key).value);
     $(key+'Value').textContent=value;$(key).setAttribute('aria-valuetext',value);
   }
   function info(){
@@ -65,11 +66,13 @@ export function graphicsControls(mobile,renderer,onApply){
     Object.assign(input,{min,max,step});
     // Sliding is cheap. Only regenerate the horizon when the control settles.
     input.oninput=()=>output(key);
-    input.onchange=customise;
+    // Keep density independent of the selected preset and Auto's slowdown check.
+    input.onchange=key==='treeDensity'?()=>set({...active,treeDensity:+input.value}):customise;
   }
   for(const key of switches)$(key).onchange=customise;
   $('density').onchange=customise;
-  mode.onchange=()=>{if(mode.value!=='custom')set(profile(mobile,mode.value));};
+  const preset=quality=>set({...profile(mobile,quality),treeDensity:active.treeDensity});
+  mode.onchange=()=>{if(mode.value!=='custom')preset(mode.value);};
   reflect();
-  return {info,reduce:()=>set(profile(mobile,'eco'))};
+  return {info,reduce:()=>preset('eco')};
 }

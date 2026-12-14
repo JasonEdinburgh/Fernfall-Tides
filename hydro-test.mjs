@@ -17,6 +17,27 @@ function world(){
   return {field,h,edit,undo,run};
 }
 
+// Simulate an overloaded frame without relying on the test machine's speed.
+// Both pools must advance together, even if the first is expensive.
+{
+  const {h,edit}=world();
+  edit(0,0,35,5,false);edit(24,-1,35,4,false);
+  const steps=h.patches.map(p=>p.revision);
+  const advanced=()=>h.patches.map((p,i)=>p.revision-steps[i]);
+  let ms=0;
+  const slow=()=>ms+=25,fast=()=>ms;
+  h.advance(.085,slow);
+  assert.deepEqual(advanced(),[1,1]);
+  h.advance(.005,fast);
+  assert.deepEqual(advanced(),[5,5],'short stall did not catch up');
+  for(let i=0;i<4;i++)h.advance(.085,slow);
+  assert.deepEqual(advanced(),[9,9]);
+  h.advance(.085,fast);
+  assert.deepEqual(advanced(),[15,15],'unbounded backlog after overload');
+  h.advance(.05);
+  assert.deepEqual(advanced(),[18,18],'manual advance skipped a step');
+}
+
 // Volume beyond the original sea. Subtract the open boundary's contribution
 // and the volume of newly simulated natural seabed as each grid expands.
 function excess(field,h){

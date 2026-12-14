@@ -592,6 +592,7 @@ function start(){
   }
   reset();
   custom=myGame({THREE:T,scene,camera,terrain,notify,weather:wx,hydro,rex,get playerRex(){return rider.player;}});
+  const now=()=>performance.now();
   let time=0,prev=0,slow=0,frames=0,paused=false;
   function frame(ms){
     const elapsed=(ms-prev)*.001,dt=Math.min(.085,elapsed);prev=ms;
@@ -602,7 +603,7 @@ function start(){
         testFlight.tick();
         if(!testFlight.running){requestAnimationFrame(frame);return;}
       }else{
-        time+=dt;hydro.advance(dt);pour.update(dt);
+        time+=dt;hydro.advance(dt,now);pour.update(dt);
         if(rider.active)rider.update(dt,stickX,stickY);
         else walk(dt);
       }

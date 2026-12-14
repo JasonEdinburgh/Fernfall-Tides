@@ -5,7 +5,8 @@ const {abs,min,max,floor}=Math;
 export const flowStep=1/60;
 const dt=flowStep;
 function span(bottom,top){
-  return {floor:bottom,ceiling:top,depth:0,head:bottom,delta:0,out:0,scale:1,vx:0,vz:0};
+  return {floor:bottom,ceiling:top,depth:0,vx:0,vz:0,
+    slot:0,index:0};
 }
 export function scan(c){
   if(!c.complex)return [span(c.h,Infinity)];
@@ -59,13 +60,18 @@ function fillSurfaces(targets,depth,cap=true){
 }
 export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
     inherit=[],columnAt=terrain.column}={}){
-  const area=step*step,cells=[],edges=[],list=[],wetEdges=[];
+  const area=step*step,cells=[],list=[];
   const X=i=>minX+(i+.5)*step,Z=j=>minZ+(j+.5)*step;
   const ix=x=>floor((x-minX)/step),iz=z=>floor((z-minZ)/step);
   const valid=(i,j)=>i>=0&&j>=0&&i<nx&&j<nz;
   function spans(x,z){const i=ix(x),j=iz(z);return valid(i,j)?cells[i+j*nx]:[];}
   let exchange=0,elapsed=0,quiet=0,awake=true,revision=0;
-  const channels=[];
+  const channels=[],reservoir=[];
+  let g,edgeCount=0,workCount=0,touchCount=0,readAll=true;
+  // The mesh may update less often than the solver. Keep a revision per
+  // column so a tile can skip all the ticks that did not touch it.
+  const changed=new Float64Array(nx*nz);
+  let full=true;
   // Growing a region changes its outer edge. Carry all old openings and
   // their water over before sampling any new ground. Every grid is aligned.
   for(const old of inherit){
@@ -85,21 +91,49 @@ export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
     if(ocean&&outer)channels.push(k);
     cells[k]=s;
   }
+  // Number each opening, including the ones below bridges. Compact edge
+  // arrays avoid allocating an object for every pair of adjacent cells.
+  // Two columns with n and m non-overlapping openings share at most n+m-1
+  // edges, so each extra opening adds at most four to the grid-wide bound.
+  function makeGraph(){
+    const n=list.length,size=2*cells.length+4*(n-cells.length)+1;
+    const ints=length=>new Uint32Array(length),values=length=>new Float64Array(length);
+    return {
+      left:ints(size),right:ints(size),nextL:ints(size),nextR:ints(size),first:ints(n),
+      axis:new Uint8Array(size),sill:values(size),limit:values(size),q:values(size),
+      pending:ints(size),wet:ints(size),due:values(size),touched:ints(n),marked:new Uint8Array(n),
+      level:values(n),head:values(n),out:values(n),delta:values(n),vx:values(n),vz:values(n)
+    };
+  }
   function connect(a,b,axis){
     for(const l of a)for(const r of b){
       const bottom=max(l.floor,r.floor),top=min(l.ceiling,r.ceiling);
-      if(top-bottom>.006)edges.push({l,r,bottom,top,axis,q:0,transfer:0});
+      if(top-bottom<=.006)continue;
+      // Zero terminates each list of incident edges.
+      const e=++edgeCount,i=l.slot,j=r.slot;
+      g.left[e]=i;g.right[e]=j;g.axis[e]=axis;
+      g.sill[e]=bottom;g.limit[e]=min(.64,top-bottom);
+      g.nextL[e]=g.first[i];g.nextR[e]=g.first[j];
+      g.first[i]=e;g.first[j]=e;
     }
   }
   function rebuild(){
-    list.length=edges.length=wetEdges.length=0;
-    for(let k=0;k<cells.length;k++){
-      const c=cells[k];
-      for(const s of c)list.push(s);
-      if(k%nx)connect(cells[k-1],c,0);
-      if(k>=nx)connect(cells[k-nx],c,1);
+    list.length=reservoir.length=0;
+    for(let k=0;k<cells.length;k++)for(const s of cells[k]){
+      s.slot=list.length;s.vx=s.vz=0;s.index=k;
+      list.push(s);
     }
-    awake=true;quiet=0;revision++;
+    if(!g||g.first.length!==list.length)g=makeGraph();
+    else {g.first.fill(0);g.q.fill(0);}
+    edgeCount=workCount=touchCount=0;
+    for(let k=0;k<cells.length;k++){
+      if(k%nx)connect(cells[k-1],cells[k],0);
+      if(k>=nx)connect(cells[k-nx],cells[k],1);
+    }
+    for(const k of channels)for(const s of cells[k]){
+      if(s.floor<sea&&s.ceiling>=sea)reservoir.push(s);
+    }
+    wake();
   }
   rebuild();
   // A large terrace can replace thousands of wet cells at once. Visit each
@@ -107,14 +141,23 @@ export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
   function displaceArea(before,extra){
     const displaced=new Map(extra.map(e=>[e.prev,e.left]));
     const visited=new Set(),pending=[];
+    // The part of the ocean outside this local grid has unlimited capacity.
+    // Determine connectivity before the stroke, while the old shoreline and
+    // any tunnel beneath the new wall still exist. A dry sill or a sealed
+    // basin below sea level must never count as a route to the sea.
+    const outlets=new Set();
+    for(const k of channels)for(const s of before[k]){
+      if(s.floor<sea&&s.ceiling>=sea)outlets.add(s);
+    }
     for(const {i,j,prev} of extra){
       if(visited.has(prev))continue;
       const queue=[{k:i+j*nx,s:prev}],targets=new Set();
       visited.add(prev);
-      let total=0;
+      let total=0,open=false;
       for(let q=0;q<queue.length;q++){
         const {k,s}=queue[q];
         const top=min(s.ceiling,s.floor+s.depth);
+        if(outlets.has(s))open=true;
         total+=displaced.get(s)??0;
         // A surviving void must overlap the water itself. Overlap with just
         // the air above it would put displaced water on top of a new wall.
@@ -131,6 +174,10 @@ export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
         if(k%nx)visit(k-1);if(k%nx<nx-1)visit(k+1);
         if(k>=nx)visit(k-nx);if(k<cells.length-nx)visit(k+nx);
       }
+      // Trapping the entire displaced sea in a few shoreline columns
+      // launches a wave over the new terrace. Account for the outflow just
+      // as tick() does at the boundary, without draining any surviving pool.
+      if(open){exchange-=total*area;continue;}
       // When the whole body became rock, keep the old fallback local. Use
       // a remaining opening in its footprint before displacing upward.
       if(!targets.size)for(const {k,s} of queue)if(displaced.has(s))
@@ -167,7 +214,7 @@ export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
       }
     }
     if(!changed)return;
-    if(areaEdit&&extra.length>64){
+    if(areaEdit&&extra.length){
       displaceArea(before,extra);
       rebuild();return;
     }
@@ -201,54 +248,96 @@ export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
     }
     rebuild();
   }
-  // An edge carries signed discharge per metre of width. A completely
-  // flooded tunnel stores a little compression, so it transmits pressure
-  // to the other end. This is a gameplay approximation, not trapped air.
+  // Only moving edges and neighbours of changed spans can start flowing
+  // next tick. Keep links for both ends so a wave can spread through dry
+  // ground, around a dam or into a second opening under a bridge.
+  function schedule(i){
+    for(let e=g.first[i];e;e=g.left[e]===i?g.nextL[e]:g.nextR[e]){
+      if(g.due[e]===revision)continue;
+      g.due[e]=revision;g.pending[workCount++]=e;
+    }
+  }
+  function mark(i){
+    if(g.marked[i])return;
+    g.marked[i]=1;g.delta[i]=g.out[i]=g.vx[i]=g.vz[i]=0;
+    g.touched[touchCount++]=i;
+  }
+  function level(i){
+    const s=list[i],h=s.floor+s.depth;
+    g.level[i]=h;
+    // A flooded tunnel stores a little compression, so it transmits
+    // pressure to the other end without siphoning below a sill.
+    g.head[i]=h+3*max(0,h-s.ceiling);
+  }
   function tick(){
     if(!awake)return false;
     const unit=dt/step;
-    for(let i=0;i<list.length;i++){
-      const s=list[i],h=s.floor+s.depth;
-      s.head=h+3*max(0,h-s.ceiling);
-      s.delta=s.out=s.vx=s.vz=0;
+    if(readAll){
+      for(let i=0;i<list.length;i++)level(i);
+      readAll=false;
     }
+    for(let k=0;k<touchCount;k++){
+      const s=list[g.touched[k]];
+      if(s.vx||s.vz)changed[s.index]=revision+1;
+      s.vx=s.vz=0;
+    }
+    touchCount=0;
+    // q stores signed discharge per metre of width between ticks. Reuse
+    // the same slot for the tentative transfer until outflows are scaled.
+    const n=full?edgeCount:workCount;
     let count=0;
-    for(let i=0;i<edges.length;i++){
-      const e=edges[i],a=e.l,b=e.r,base=e.bottom;
-      const da=max(0,a.head-base),db=max(0,b.head-base);
-      if(da===0&&db===0){e.q=0;continue;}
-      const aperture=min(.64,e.top-base,max(da,db));
-      const q=e.q*.964+9.81*unit*aperture*(da-db);
-      // A low opening cannot siphon water below its sill.
-      const source=q>0?a:b;
-      const available=max(0,source.floor+source.depth-base);
+    for(let k=0;k<n;k++){
+      const e=full?k+1:g.pending[k],i=g.left[e],j=g.right[e],base=g.sill[e];
+      const da=max(0,g.head[i]-base),db=max(0,g.head[j]-base);
+      if(da===0&&db===0){g.q[e]=0;continue;}
+      const aperture=min(g.limit[e],max(da,db));
+      const q=g.q[e]*.964+9.81*unit*aperture*(da-db);
+      const source=q>0?i:j;
+      const available=max(0,g.level[source]-base);
       const f=min(available,abs(q)*unit,4.8*aperture*unit);
-      if(f<1e-12){e.q=0;continue;}
-      source.out+=f;e.transfer=q>0?f:-f;wetEdges[count++]=e;
+      if(f<1e-12){
+        // Momentum may be pointing out of a newly empty source. Retry
+        // once with that momentum cleared so the other side can flow back.
+        if(g.q[e]!==0&&da!==db){mark(i);mark(j);}
+        g.q[e]=0;continue;
+      }
+      mark(i);mark(j);
+      g.out[source]+=f;g.q[e]=q>0?f:-f;g.wet[count++]=e;
     }
-    for(let i=0;i<list.length;i++){
-      const s=list[i];s.scale=s.out>s.depth?s.depth/s.out:1;
+    workCount=0;
+    // A broad surge is faster in contiguous order. Once it subsides, go
+    // back to following the wavefront instead of scanning the whole grid.
+    full=count*8>edgeCount;
+    for(let k=0;k<touchCount;k++){
+      const i=g.touched[k],h=list[i].depth;
+      g.out[i]=g.out[i]>h?h/g.out[i]:1;
+      if(!full)schedule(i);
+      g.marked[i]=0;
     }
     let maxQ=0;
-    for(let i=0;i<count;i++){
-      const e=wetEdges[i],a=e.l,b=e.r,f=e.transfer*(e.transfer>0?a.scale:b.scale);
-      a.delta-=f;b.delta+=f;
-      const q=e.q=f/unit;
+    for(let k=0;k<count;k++){
+      const e=g.wet[k],i=g.left[e],j=g.right[e],flow=g.q[e];
+      const f=flow*g.out[flow>0?i:j];
+      g.delta[i]-=f;g.delta[j]+=f;
+      const q=g.q[e]=f/unit;
       maxQ=max(maxQ,abs(q));
-      if(e.axis){a.vz+=q;b.vz+=q;}else{a.vx+=q;b.vx+=q;}
+      if(g.axis[e]){g.vz[i]+=q;g.vz[j]+=q;}else{g.vx[i]+=q;g.vx[j]+=q;}
     }
-    for(let i=0;i<list.length;i++){
-      const s=list[i];s.depth=max(0,s.depth+s.delta);
+    for(let k=0;k<touchCount;k++){
+      const i=g.touched[k],s=list[i];
+      s.depth=max(0,s.depth+g.delta[i]);level(i);
+      changed[s.index]=revision+1;
       const inv=.5/max(.06,min(.64,s.depth));
-      s.vx*=inv;s.vz*=inv;
+      s.vx=g.vx[i]*inv;s.vz=g.vz[i]*inv;
     }
     // Only the pre-existing lagoon at the outer edge is an infinite source.
     // A disconnected hole can be below sea level and still be completely dry.
-    for(let i=0;i<channels.length;i++){
-      const s=cells[channels[i]].find(v=>v.floor<sea&&sea<=v.ceiling);
-      if(!s)continue;
-      const target=sea-s.floor;
-      exchange+=(target-s.depth)*area;s.depth=target;
+    for(let i=0;i<reservoir.length;i++){
+      const s=reservoir[i],target=sea-s.floor;
+      if(s.depth===target)continue;
+      changed[s.index]=revision+1;
+      if(!full)schedule(s.slot);
+      exchange+=(target-s.depth)*area;s.depth=target;level(s.slot);
     }
     quiet=maxQ<.000015?quiet+1:0;
     if(quiet>=20)awake=false;
@@ -260,7 +349,12 @@ export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
     return changed;
   }
   function volume(){let v=0;for(const s of list)v+=s.depth;return v*area;}
-  return {minX,minZ,nx,nz,step,sea,cells,spans,volume,tick,advance,refresh,
+  function wake(){
+    // Pour adds depths directly, possibly to an otherwise still region.
+    readAll=full=awake=true;quiet=0;revision++;
+    changed.fill(revision);
+  }
+  return {minX,minZ,nx,nz,step,sea,cells,changed,spans,volume,tick,advance,refresh,
     get revision(){return revision;},get exchange(){return exchange;},
-    get awake(){return awake;},wake(){awake=true;quiet=0;}};
+    get awake(){return awake;},wake};
 }

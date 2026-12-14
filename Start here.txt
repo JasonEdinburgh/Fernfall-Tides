@@ -1,9 +1,13 @@
-Fernfall Horizons · Tides 0.7.0 · Rampage
+Fernfall Horizons · Tides 0.7.1 · Rampage
 
 Open Fernfall-Tides.html in a browser with hardware acceleration. On a PC,
 that single file is all you need. Keep your older saved worlds too.
 
 Choose Be T. rex or press V. Press V again to explore on foot.
+
+For a clearer run, open the gear and slide Tree density to 25%.
+Choose 0% for open land or 100% to bring back the full forest.
+The slider keeps its setting until you reload or close the game.
 
 Two fun starts
   Gear → Play as a T. rex → Try a cliff run. Hold W, let go at the edge
