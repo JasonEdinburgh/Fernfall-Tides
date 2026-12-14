@@ -1,0 +1,84 @@
+/* Explorer and dinosaur share the same heads-up display. */
+#tips #beRex,#rexBar #call,#rexPad #run{
+  color:#182819;border:1px solid #fff3bf;background:linear-gradient(#ffe69e,#ffc16b);
+  text-shadow:none;box-shadow:0 2px 12px #11220d44,inset 0 1px #fff5;
+}
+#tips #beRex{padding:0 12px 0 15px;border-radius:26px;gap:8px;font-size:16px}
+#tips #beRex svg{width:24px;height:24px;fill:currentColor;stroke:none;transform:rotate(-17deg)}
+#tips #beRex kbd,#rexBar #call kbd{border-color:#342a2055;background:#fff3;color:#4a351b}
+@media(hover:hover){
+  #tips #beRex:hover,#rexBar #call:hover,#rexPad #run:hover{filter:brightness(1.11)}
+}
+body.playingRex :is(#tips,#lift,#brand,#roar),body.testing :is(#rexBar,#rexStats,#rexPad){display:none!important}
+#rexBar,#rexStats,#rexPad button{
+  display:flex;align-items:center;gap:4px;
+  background:#0b211ce6;border:1px solid #fff5;backdrop-filter:blur(16px);
+  border-radius:32px;box-shadow:0 3px 14px #06120d33;
+}
+#rexStats,#rexBar{position:fixed;left:50%;transform:translateX(-50%)}
+#rexBar{bottom:var(--bottom);padding:5px;font-size:15px}
+#rexBar button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border-radius:24px}
+#rexBar button:hover,#rexPad button[aria-pressed=true]{background:#eaffb8;color:#142719}
+#rexBar kbd,#beRex kbd{font-size:13px;border:1px solid #fff5;min-width:24px;padding:4px}
+#rexStats{font-variant-numeric:tabular-nums;pointer-events:none;top:max(env(safe-area-inset-top),17px);padding:8px 18px 11px;font-size:14px;overflow:hidden}
+#rexStats strong{font-size:18px;font-weight:500;min-width:3.6ch;text-align:right}
+#rexStats small{color:#d5e0d3}
+#gait{color:#ffdc91;margin-right:8px}
+#rexStats i{background:#ffcf77;position:absolute;bottom:2px;height:3px;left:14px;right:14px;border-radius:2px;transform-origin:left;transform:scaleX(var(--speed,0))}
+#rexPad{position:fixed;right:var(--right);bottom:var(--bottom);display:grid;gap:7px}
+#rexPad button{min-width:84px;min-height:44px;justify-content:center;font-size:14px}
+#rexPad #run.held{background:#efffc6;transform:scale(.94)}
+#rexSettings label{margin:8px 0 0}
+#rexSettings summary{color:#ffde9e}
+#settings .graphics label:has(input[type=checkbox]){margin-bottom:6px}
+#settings #rexSettings button{padding:7px 10px}
+@media(max-width:1210px){
+  #tips{gap:14px;left:50%}
+  #tips #look{display:none}
+}
+@media(max-width:1040px){
+  #tips #move{display:none}
+}
+@media(max-width:840px){
+  #tips{left:var(--left);transform:none}
+  body:not(.mobile) #brand{top:max(18px,env(safe-area-inset-top));bottom:auto}
+  #rexBar button{padding:0 11px}
+  body:not(.mobile) #rexBar{left:var(--left);transform:none}
+}
+@media(max-width:660px){
+  body:not(.mobile) #options{top:var(--pad);bottom:auto}
+  body:not(.mobile) #fps{top:74px}
+}
+.mobile #tips #beRex{font-size:15px;padding:0 13px}
+.mobile #tips{left:50%;transform:translateX(-50%);gap:7px}
+.mobile #rexBar{font-size:14px;gap:0}
+.mobile #rexBar button{padding:0 13px}
+.mobile.playingRex #weather{top:max(env(safe-area-inset-top),17px)}
+.mobile.playingRex #rexStats{padding:7px 14px 9px}
+@media(max-width:720px){
+  .mobile #tips,.mobile #rexBar{bottom:calc(var(--bottom) + 115px)}
+  .mobile #rexBar button{padding:0 11px}
+  .mobile #rexStats{top:calc(max(14px,env(safe-area-inset-top)) + 55px);left:var(--left);transform:none}
+  .mobile #rexStats strong{font-size:15px}
+  .mobile.playingRex #message{bottom:calc(var(--bottom) + 176px)}
+  .mobile.playingRex #skyLabel{display:none}
+  .mobile #rexPad{right:var(--right)}
+}
+@media(max-height:500px){
+  .mobile #tips,.mobile #rexBar{bottom:var(--bottom)}
+  .mobile #message{bottom:calc(var(--bottom) + 63px);max-width:62vw}
+  .mobile #rexPad{bottom:var(--bottom)}
+  .mobile.playingRex #message{bottom:calc(var(--bottom) + 63px)}
+}
+@media(max-width:520px) and (max-height:500px){
+  .mobile #tips,.mobile #rexBar{bottom:calc(var(--bottom) + 102px)}
+}
+@media(max-width:430px){
+  #tips #beRex svg{display:none}
+  .mobile #tips button{padding:0 12px}
+  #tips button{gap:4px}
+}
+@media(max-width:390px){
+  .mobile #rexBar button{padding:0 8px}
+  #tips #beRex{padding:0 9px}
+}

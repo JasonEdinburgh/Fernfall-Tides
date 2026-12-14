@@ -428,10 +428,25 @@ function stems(flowers) {
   return p.geometry();
 }
 
+// Project a tapered corridor from the camera to the dinosaur. Each point
+// stores view-plane XY, depth and clearance in metres. Only the player's
+// view clips foreground plants. Their shadows and reflections stay intact.
+const sightline=`
+  uniform vec3 viewer;
+  uniform vec4 rexHip,rexHead,rexTail;
+  float coverRex(vec3 p,vec4 a,vec4 b){
+    vec2 span=b.xy-a.xy;
+    float along=clamp(dot(p.xy/p.z-a.xy,span)/max(.00001,dot(span,span)),0.,1.);
+    vec4 aim=mix(a,b,along);
+    float before=1.-smoothstep(aim.z-.25,aim.z+.15,p.z);
+    float radius=mix(1.18,aim.w,min(1.,p.z/aim.z));
+    return before*(1.-smoothstep(.82*radius,1.35*radius,length(p.xy-aim.xy*p.z)));
+  }`;
+
 // Keep both trees at their actual size. The two versions share an anchor,
 // transition window and random offset. Blend AFTER cutting out leaf shapes,
 // so partially faded leaves are never clipped by the texture threshold.
-function foliageMaterial(map,clock,view,ranges,wx,depth=false){
+function foliageMaterial(map,clock,view,ranges,wx,focus,depth=false){
   const tree=ranges.x>=-2;
   const props={map,alphaTest:.40,side:THREE.DoubleSide};
   const mat=depth?new THREE.MeshDepthMaterial({...props,depthPacking:THREE.RGBADepthPacking}):
@@ -498,7 +513,15 @@ function foliageMaterial(map,clock,view,ranges,wx,depth=false){
         #include <alphatest_fragment>
         if(modelOpacity<1. && modelOpacity<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;`);
     }else{
-      shader.fragmentShader=landWeather+'\nvarying vec2 plantXZ;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+      Object.assign(shader.uniforms,focus);
+      shader.fragmentShader=landWeather+sightline+'\nvarying vec2 plantXZ;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+        #include <alphatest_fragment>
+        if(rexHip.z>0. && vViewPosition.z<rexHip.z+7.5 && abs(cameraPosition.y-viewer.y)<.01){
+          vec3 point=vec3(-vViewPosition.xy,vViewPosition.z);
+          float clear=max(coverRex(point,rexHip,rexHead),coverRex(point,rexHip,rexTail));
+          // Use one stable pattern for all the overlapping leaves in a pixel.
+          if(clear>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
+        }`).replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
         if(!gl_FrontFacing) normal *= -1.;`).replace('#include <opaque_fragment>',`
         float rain=stormAt(plantXZ);
@@ -588,13 +611,33 @@ function areaSeed(seed,x,z){
 
 export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quality=profile(mobile),wx}={}) {
   const group=new THREE.Group(), clock={value:0}, view={value:new THREE.Vector3()};
+  const focus={rexHip:{value:new THREE.Vector4()},rexHead:{value:new THREE.Vector4()},rexTail:{value:new THREE.Vector4()}};
+  let rex=null,heading=0;
+  function focusRex(position,rotationY=0){
+    rex=position;heading=-rotationY;
+    if(!rex)focus.rexHip.value.z=0;
+  }
+  const local=new THREE.Vector3();
+  function projectRex(camera){
+    const dx=cos(heading),dz=sin(heading);
+    function point(target,offset,h,radius){
+      local.set(rex.x+dx*offset,rex.y+h,rex.z+dz*offset).applyMatrix4(camera.matrixWorldInverse);
+      const depth=max(.1,-local.z);
+      target.value.set(local.x/depth,local.y/depth,depth,radius);
+    }
+    point(focus.rexHip,0,2.25,2.57);
+    // The snout view looks away from the animal.
+    if(focus.rexHip.value.z<.5){focus.rexHip.value.z=0;return;}
+    point(focus.rexHead,3.54,3.47,1.54);
+    point(focus.rexTail,-6.2,2.14,.91);
+  }
   group.name='World vegetation';scene.add(group);
   const map=atlas(), models=rng(529487);
   let {trees:far,near,low,density=1}=quality;
   const meshSets={}, distant={};
   function pair(a,b,c,d){
     const ranges=new THREE.Vector4(a,b,c,d);
-    const both=[foliageMaterial(map,clock,view,ranges,wx),foliageMaterial(map,clock,view,ranges,wx,true)];
+    const both=[foliageMaterial(map,clock,view,ranges,wx,focus),foliageMaterial(map,clock,view,ranges,wx,focus,true)];
     both.ranges=ranges;
     return both;
   }
@@ -1008,6 +1051,7 @@ export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quali
   }
   function update(time,camera){
     clock.value=time;view.value.copy(camera.position);
+    if(rex)projectRex(camera);
     const {x,z}=camera.position;
     if((x-lastX)**2+(z-lastZ)**2>8*8)refill(x,z);
     const loading=queue.length>0;
@@ -1037,5 +1081,5 @@ export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quali
     }
     for(const b of all)b.flush();
   }
-  return {update,refresh,group,setDetail};
+  return {update,refresh,group,setDetail,focusRex};
 }

@@ -5,7 +5,7 @@ const enc=s=>read(s).toString('base64');
 const licenses=['three','@fontsource/dm-sans','@fontsource/cormorant-garamond'].map(p=>read('node_modules/'+p+'/LICENSE','utf8')).join('\n');
 const html=read('src/index.html','utf8')
   .replace('@config',()=>read('src/island.js','utf8'))
-  .replace('@css',()=>read('src/style.css','utf8'))
+  .replace('@css',()=>['style','brush','play'].map(name=>read('src/'+name+'.css','utf8')).join('\n'))
   .replace('@titleFont',enc('node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-italic.woff2'))
   .replace('@bodyFont',enc('node_modules/@fontsource/dm-sans/files/dm-sans-latin-500-normal.woff2'))
   .replace('@js',()=>bundle.outputFiles[0].text.replaceAll('</script','<\\/script'))

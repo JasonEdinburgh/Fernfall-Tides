@@ -77,16 +77,16 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
     vertexShader:`varying vec3 wp;
       #ifdef FLOW_PATCH
       attribute vec3 flux;
-      varying vec3 vFlow;
+      varying vec4 vFlow;
       #endif
       void main(){
       #ifdef FLOW_PATCH
-      vFlow=flux;
+      vFlow=vec4(flux.xy,length(flux.xy),flux.z);
       #endif
       wp=position+modelMatrix[3].xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
       #ifdef FLOW_PATCH
-        varying vec3 vFlow;
+        varying vec4 vFlow;
       #endif
       uniform float horizon,waveTime,rain;uniform sampler2D depthMap,reflection;
       uniform mat4 refMatrix;uniform bool reflecting;varying vec3 wp;
@@ -130,6 +130,11 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
         float depth=9.+wp.y-texture2D(depthMap,p/${res}.).r*10.2;
         float range=length(p-cameraPosition.xz);
         depth=mix(depth,5.7,smoothstep(${res*.33},${res*.48},range));
+        #ifdef FLOW_PATCH
+          // Outside sea level the coastal depth texture saturates. Use
+          // the actual depth to keep shallow mountain pools translucent.
+          depth=mix(depth,vFlow.w,smoothstep(.04,.5,abs(wp.y)));
+        #endif
         float pixel=max(length(dFdx(p)),length(dFdy(p)));
         vec3 bands=vec3(.67,.24,.09)*(1.-smoothstep(vec3(.23),vec3(1.7),pixel*vec3(2.4,5.2,12.2)));
         float fine=1.-smoothstep(.06,.48,pixel);

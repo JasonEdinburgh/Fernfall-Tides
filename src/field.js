@@ -1,4 +1,5 @@
 import {createClimate} from './climate.js';
+import {compileArea,coverage,distanceToPlan} from './earthworks.js';
 const {floor, min, max, abs, sqrt, sin} = Math;
 const sat = x => min(1, max(0, x));
 const cubic = t => t*t*(3 - 2*t);
@@ -92,19 +93,72 @@ export function createField(seed) {
     return c;
   }
   function column(x,z) {
-    const h=sample(x,z).h;
-    let lo=h,hi=h,local;
+    let h=sample(x,z).h;
+    let lo=h,hi=h,local,topY;
     const ax=x-17,az=z+30-.17*ax;
     const span=arch(x,z);
     if(span){lo=min(h,-5);hi=max(h,30);}
     const list=at(x,z);
     if(list)for(const e of list){
+      if(e.plan){
+        if(e.plan.kind==='wall'||e.plan.kind==='rim'){
+          // A steep diagonal height step on a half-metre lattice makes
+          // teeth. Intersect the actual sloping side planes with every
+          // voxel instead, keeping one sample of air past the footprint.
+          const d=distanceToPlan(e.plan,x,z),skirt=e.plan.skirt;
+          if(d>=skirt+.8)continue;
+          const old=topY??(local||span?surfaceBefore():h);
+          if(old>=e.y)continue;
+          const top=e.y,base=old-.5;
+          (local??=[]).push({base,top,d,skirt,batter:skirt/(top-old)});
+          topY=top-(top-old)*min(1,max(0,d/skirt));
+          lo=min(lo,base);hi=max(hi,top+.5);
+          continue;
+        }
+        const w=coverage(e.plan,x,z);
+        if(w===0)continue;
+        const old=topY??(local||span?surfaceBefore():h);
+        const next=e.plan.kind==='level'?e.y:e.plan.kind==='lower'?min(old,e.y):max(old,e.y);
+        const top=w===1?next:mix(old,next,w);
+        if(abs(top-old)<1e-8)continue;
+        topY=top;
+        if(!span&&!local){
+          // A single-valued column stays simple. It can still be tunnelled
+          // with the ordinary brush and uses the same water/mesh queries.
+          h=lo=hi=top;
+        }else{
+          // Rewrite the surface but keep deeper openings. When grading down
+          // through a cave, leave a half-metre cap supporting the new lot.
+          const base=min(old,top)-.5;
+          (local??=[]).push({base,top});
+          lo=min(lo,base-.5);hi=max(hi,top+.5);
+        }
+        continue;
+      }
       const radial=(x-e.x)**2+(z-e.z)**2;
       if(radial>(e.radius+1)**2)continue;
+      topY=undefined;
       lo=min(lo,e.y-e.radius-1);hi=max(hi,e.y+e.radius+1);
       (local??=[]).push({e,radial});
     }
     const complex=!!(span||local);
+    function surfaceBefore(){
+      // Only needed for an overhang, tunnel or a previous spherical edit.
+      // value() here includes exactly the edits preceding the current one.
+      let a=hi+.5;
+      for(let b=hi;b>=lo-.5;b-=.25){
+        if(value(b)>0){
+          let left=b,right=a;
+          for(let i=0;i<15;i++){
+            const mid=(left+right)*.5;
+            if(value(mid)>0)left=mid;else right=mid;
+          }
+          return (left+right)*.5;
+        }
+        a=b;
+      }
+      return h;
+    }
     function value(y){
       let val=h-y;
       if(span){
@@ -116,13 +170,20 @@ export function createField(seed) {
       }
       if(local)for(let k=0;k<local.length;k++){
         const {e,radial}=local[k];
+        if(!e){
+          const {base,top,d,skirt,batter}=local[k];
+          if(d===undefined)val=min(max(val,y-base),top-y);
+          else val=max(val,min(y-base,top-y,min(skirt,(top-y)*batter)-d));
+          continue;
+        }
+        if(abs(y-e.y)>e.radius+1)continue;
         const d=sqrt(radial+(y-e.y)**2);
         if(d>e.radius+1)continue;
         val=e.add?max(val,e.radius-d):min(val,d-e.radius);
       }
       return val;
     }
-    return {h,lo,hi,complex,value};
+    return {h,lo,hi,complex,value,topY};
   }
   function density(x,y,z){
     return arch(x,z)||at(x,z)?column(x,z).value(y):sample(x,z).h-y;
@@ -139,6 +200,7 @@ export function createField(seed) {
     if(!arch(x,z)&&!at(x,z))return min(ceiling,sample(x,z).h);
     const col=column(x,z);
     if(!col.complex)return min(ceiling,col.h);
+    if(col.topY!==undefined&&col.topY<=ceiling)return col.topY;
     let y=min(ceiling,col.hi+.5), above=col.value(y);
     if(above>0)return y;
     for(let k=Math.ceil(y*2)-1;k>=floor(col.lo*2)-2;k--){
@@ -149,16 +211,17 @@ export function createField(seed) {
     return col.lo;
   }
   function index(e,remove){
-    const r=e.radius+1;
-    for(let a=floor((e.x-r)/B);a<=floor((e.x+r)/B);a++)
-    for(let b=floor((e.z-r)/B);b<=floor((e.z+r)/B);b++){
+    const rx=(e.plan?.rx??e.radius)+1,rz=(e.plan?.rz??e.radius)+1;
+    for(let a=floor((e.x-rx)/B);a<=floor((e.x+rx)/B);a++)
+    for(let b=floor((e.z-rz)/B);b<=floor((e.z+rz)/B);b++){
       const id=key(a,b), list=buckets.get(id)||[];
       if(remove)list.pop();else list.push(e);
       if(list.length)buckets.set(id,list);else buckets.delete(id);
     }
   }
-  function edit(x,y,z,radius,add){
+  function edit(x,y,z,radius,add,shape){
     const e={x,y,z,radius,add};
+    if(shape){e.shape=shape;e.plan=compileArea(shape);}
     history.push(e);index(e,false);return true;
   }
   function undo(){

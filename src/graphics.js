@@ -26,6 +26,8 @@ export function graphicsControls(mobile,renderer,onApply){
     {horizon:[896,2816,16],trees:[320,656,8],near:[48,200,2],low:[24,112,1]}:
     {horizon:[1024,4096,32],trees:[416,896,8],near:[64,272,2],low:[32,160,1]};
   const mode=$('quality');
+  const switches=['effects','reflections','clouds','shadows'];
+  const land=['density',...Object.keys(ranges)];
   let active=profile(mobile);
   function output(key){
     const value=distance(key,+$(key).value);
@@ -40,19 +42,22 @@ export function graphicsControls(mobile,renderer,onApply){
     for(const key of Object.keys(ranges)){
       $(key).value=active[key];output(key);
     }
-    $('density').value=String(active.density);$('effects').checked=active.effects;
+    $('density').value=String(active.density);
+    for(const key of switches)$(key).checked=active[key];
     $('reach').textContent=distance('horizon',active.horizon);
     info();
   }
   function set(settings){
+    const landChanged=land.some(key=>active[key]!==settings[key]);
     active=settings;
     $('result').hidden=true;
-    onApply(settings);reflect();
+    onApply(settings,landChanged);reflect();
   }
   function customise(){
     mode.value='custom';
-    const settings={density:+$('density').value,effects:$('effects').checked};
-    for(const k of Object.keys(ranges))settings[k]=+$(k).value;
+    const settings={};
+    for(const key of land)settings[key]=+$(key).value;
+    for(const key of switches)settings[key]=$(key).checked;
     set(settings);
   }
   for(const [key,[min,max,step]] of Object.entries(ranges)){
@@ -62,7 +67,8 @@ export function graphicsControls(mobile,renderer,onApply){
     input.oninput=()=>output(key);
     input.onchange=customise;
   }
-  $('effects').onchange=$('density').onchange=customise;
+  for(const key of switches)$(key).onchange=customise;
+  $('density').onchange=customise;
   mode.onchange=()=>{if(mode.value!=='custom')set(profile(mobile,mode.value));};
   reflect();
   return {info,reduce:()=>set(profile(mobile,'eco'))};

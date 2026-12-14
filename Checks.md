@@ -1,4 +1,23 @@
-# Fernfall Horizons · Tides 0.6.0
+# Fernfall Horizons · Tides 0.7.0
+
+## Rampage
+
+Tested in headless Chromium on Windows with WebGL 2. The browser reported an NVIDIA GeForce RTX 4060 Ti. The combined game checks used a 1400 × 840 desktop and emulated touch at 844 × 390 and 390 × 844. Physical phone performance and the audio mix remain unverified.
+
+| Check | Result |
+|---|---|
+| Offline page | Correct local URL and title, world and controls visible. No external requests, error overlays, browser errors or warnings during the combined tests. |
+| T. rex | Both runs went over the cliff, got up again and reached 19 m/s in the meadow. Checked steering, sidesteps, footwork, slow motion, snout camera, roar, weather, the stick and Run together, and switching back to Explorer. |
+| Visibility | A palm blocked the animal in side view. Compared desktop and phone screenshots after adding a local fade to plants between the camera and the animal. Very close leaves can show a dotted edge. |
+| Land and water | Drew each of the five new shapes with a mouse and by tapping two corners. Undid the first four, poured into the excavated fifth, saved, reopened and undid the excavation. Both saved pools contained water. Also tested a pour without any terrain history. |
+| Terrain physics | Tested a 66 cm step, a wall and its removal, shallow water, a 242 m charge and recovery from a drop of more than 9 m using the live terrain data. |
+| Graphics | Checked the actual rendering passes when toggling 3D clouds, shadows, reflections and fine lighting. Performance, High and Automatic presets and test flights also passed. |
+
+Use the commands below to repeat the checks. The two new suites are `npm run test:play` and `npm run test:lighting`. For the browser portion of the first suite, `FERNFALL_SHOTS` can point to an existing folder for screenshots and saved HTML files.
+
+Water stays local to the simulated area. On open slopes it can collect at the edge until further edits extend the area. A controlled dinosaur wades and can stop at a deep pool. Return to Explorer to swim. Vegetation and other dinosaurs do not stop the player. Natural terrain and edits do.
+
+## Tides 0.6.0 baseline
 
 ## What the tests covered
 
@@ -22,6 +41,8 @@ npm run test:tides
 npm run test:trails
 npm run test:weather
 npm run test:flight
+npm run test:play
+npm run test:lighting
 ```
 
 For just the numerical water tests use `npm run test:water`. The timing printed by flow-test.mjs covers the small 24 m test fixture only. Browser performance varies with the size of the active water area. To compare machines, try the same graphics settings and viewport, then test the same channel and the same reef camera. The Pine valley flight is useful for graphics checks but pauses game simulation during the benchmark.

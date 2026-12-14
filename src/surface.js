@@ -3,6 +3,7 @@ import {canopyLayer,landUniforms,landWeather} from './canopy.js';
 import {profile} from './quality.js';
 import {createField} from './field.js';
 import {volumeTile} from './volume.js';
+import {castSolid} from './picking.js';
 const {floor,min,max,abs,sqrt,sin}=Math;
 const sat=x=>min(1,max(0,x));
 const cubic=t=>t*t*(3-2*t);
@@ -270,7 +271,8 @@ export function createTerrain(scene,{seed=7321,mobile=false,detail=profile(mobil
     for(const e of field.history){
       const id=floor(e.x/16)+','+floor(e.z/16);
       const f=bins.get(id)||{x:floor(e.x/16)*16+8,z:floor(e.z/16)*16+8,rx:0,rz:0};
-      f.rx=max(f.rx,abs(e.x-f.x)+e.radius+2);f.rz=max(f.rz,abs(e.z-f.z)+e.radius+2);
+      f.rx=max(f.rx,abs(e.x-f.x)+(e.plan?.rx??e.radius)+2);
+      f.rz=max(f.rz,abs(e.z-f.z)+(e.plan?.rz??e.radius)+2);
       bins.set(id,f);
     }
     features.push(...bins.values());
@@ -327,6 +329,7 @@ export function createTerrain(scene,{seed=7321,mobile=false,detail=profile(mobil
       }
       if(!mesh){
         mesh=new THREE.Mesh(tile(tx,tz,s,field,local),mat);
+        if(mesh.geometry.userData.solid&&mesh.geometry.index.count>3*1024)mesh.raycast=castSolid;
         mesh.customDepthMaterial=depth;mesh.castShadow=s<=2;
         mesh.receiveShadow=true;mesh.userData.step=s;
         visible.set(key,mesh);group.add(mesh);
@@ -351,8 +354,8 @@ export function createTerrain(scene,{seed=7321,mobile=false,detail=profile(mobil
       retired.get(key).geometry.dispose();retired.delete(key);
     }
   }
-  function edit(x,y,z,radius,add){
-    field.edit(x,y,z,radius,add);
+  function edit(x,y,z,radius,add,shape){
+    field.edit(x,y,z,radius,add,shape);
     if(Number.isFinite(cx))update({x:viewer.value.x,z:viewer.value.y},{x,z,radius});
     return true;
   }
@@ -360,5 +363,5 @@ export function createTerrain(scene,{seed=7321,mobile=false,detail=profile(mobil
     const e=field.undo();if(e&&Number.isFinite(cx))update({x:viewer.value.x,z:viewer.value.y},e);
     return e;
   }
-  return {...field,seed,group,edit,undo,update,setDetail};
+  return {...field,seed,group,edit,undo,update,setDetail,get revision(){return generation}};
 }

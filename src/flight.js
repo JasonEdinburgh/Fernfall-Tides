@@ -6,7 +6,8 @@ export function createFlight(camera,terrain,restore){
   const duration=8;
   let start,previous,intervals,saved,stage;
   function launch(){
-    saved={position:camera.position.clone(),rotation:camera.rotation.clone()};
+    saved={position:camera.position.clone(),rotation:camera.rotation.clone(),near:camera.near,fov:camera.fov};
+    camera.fov=camera.aspect<1?79:64;camera.updateProjectionMatrix();
     start=previous=undefined;stage=0;intervals=[];
     label.textContent='Preparing flight…';progress.value=0;
     result.hidden=true;
@@ -16,6 +17,9 @@ export function createFlight(camera,terrain,restore){
     if(!dialog.open)return;
     dialog.close();document.body.classList.remove('testing');
     camera.position.copy(saved.position);camera.rotation.copy(saved.rotation);
+    camera.near=saved.near;
+    camera.fov=document.body.classList.contains('playingRex')?saved.fov:camera.aspect<1?79:64;
+    camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     result.textContent=message;result.hidden=!message;
     restore(average);

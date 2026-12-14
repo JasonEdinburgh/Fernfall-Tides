@@ -61,6 +61,7 @@ function makeDeck(renderer,mobile,wx){
 const skyShader=`
 varying vec3 dir;
 uniform sampler2D clouds;
+uniform bool showClouds;
 uniform vec3 sun,moon,tint,haze;
 uniform float day,warm,overcast;
 float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -84,8 +85,10 @@ void main(){
   color+=(1.-day)*(vec3(.58,.8,1.)*(stars+.11*pow(viewMoon,102.)+
               .8*pow(viewMoon,3000.)+2.1*smoothstep(.99965,.99974,viewMoon)));
   color=mix(color,haze,overcast*.64);
-  vec4 volume=texture2D(clouds,uv);
-  color=mix(color,color*(1.-volume.a)+volume.rgb*volume.rgb/.32,smoothstep(.009,.10,h));
+  if(showClouds){
+    vec4 volume=texture2D(clouds,uv);
+    color=mix(color,color*(1.-volume.a)+volume.rgb*volume.rgb/.32,smoothstep(.009,.10,h));
+  }
   color=mix(haze,color,smoothstep(-.042,.035,d.y));
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
@@ -95,16 +98,16 @@ export function daylight(scene,renderer,mobile,detail,wx){
   scene.fog=new T.FogExp2(0xa8ddea,2.15/detail.horizon);
   scene.background=scene.fog.color;
   const sun=new T.DirectionalLight(0xffedc5,3.9);
-  sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:3072);
+  sun.shadow.mapSize.setScalar(mobile?1024:3072);
   Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,near:1,far:540});
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.068;sun.shadow.bias=-.0002;
   const ambient=new T.HemisphereLight(0xd3efff,0xb6a184,1.35);
   const fill=new T.DirectionalLight(0xcfe8ff,.51);
   scene.add(sun,sun.target,ambient,fill);
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
   const deck=makeDeck(renderer,mobile,wx);
-  const u={clouds:{value:deck.texture},sun:{value:wx.sun},moon:{value:wx.moon},
+  const u={clouds:{value:deck.texture},showClouds:{value:true},sun:{value:wx.sun},moon:{value:wx.moon},
     tint:{value:wx.sunColor},haze:{value:scene.fog.color},day:{value:1},warm:{value:0},overcast:{value:0}};
   const sky=new T.Mesh(new T.SphereGeometry(5100,44,28),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:u,
@@ -114,7 +117,13 @@ export function daylight(scene,renderer,mobile,detail,wx){
   sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
   let frame=0,horizon=detail.horizon;
   const towards=new T.Vector3(),old=new T.Vector3(),temp=new T.Color();
-  function setDetail(q){horizon=q.horizon;deck.quality(q);}
+  function setDetail(q){
+    horizon=q.horizon;
+    sun.castShadow=renderer.shadowMap.enabled=q.shadows;
+    renderer.shadowMap.needsUpdate=q.shadows;
+    u.showClouds.value=q.clouds;
+    if(q.clouds)deck.quality(q);
+  }
   setDetail(detail);
   return {sky,sun,setDetail,update(time,camera){
     const {day,warm,cover,flash}=wx, p=camera.position;
@@ -125,7 +134,8 @@ export function daylight(scene,renderer,mobile,detail,wx){
     haze.lerp(temp.setRGB(.045+.21*day,.067+.24*day,.103+.26*day),cover*.96);
     haze.add(temp.setRGB(.32,.43,.55).multiplyScalar(glow));
     scene.fog.density=2.15/horizon+.0024*wx.rain;
-    sky.position.copy(p);deck.update(p);
+    sky.position.copy(p);
+    if(u.showClouds.value)deck.update(p);
     const sunset=T.MathUtils.smoothstep(wx.sun.y,-.014,.1);
     ambient.color.setRGB(.22,.388,.79).lerp(temp.setRGB(.64,.841,1),day);
     ambient.color.lerp(temp.setRGB(.73,.65,.78),warm*.65);

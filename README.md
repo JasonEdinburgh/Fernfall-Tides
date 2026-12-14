@@ -1,10 +1,41 @@
 # Fernfall Horizons · Tides
 
-**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.6.0/Fernfall-Tides-Player.zip)** · [Watch the preview or get the full kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.6.0)
+**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.7.0/Fernfall-Tides-Rampage-Player.zip)** · [Get the source kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.7.0) · [Previous release](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.6.0)
 
 Extract the ZIP and open **Fernfall-Tides.html** in a browser with WebGL 2 and hardware acceleration. The game runs offline. Keep Trails and your previous saves alongside it. No account or installation is required to play.
 
 **Building a game?** The repository contains the source. Run `npm ci` and `npm run build` to create the HTML. Start with `myGame` in [src/island.js](src/island.js) and read the [game hooks](#game-hooks) for water, weather and dinosaur interactions.
+
+## Rampage · 0.7.0
+
+Press **V** or choose **Be T. rex** on the ground or while flying. You start on the surface at your location, or on nearby suitable land. Press **V** again to explore on foot. **B** takes you straight from the animal to a flying view with the sculpting tools open. Make a course, point the camera along it, then press **V** to run it. The original beach T. rex still walks its route.
+
+**For a quick tumble**, open the gear, expand **Play as a T. rex** and choose **Try a cliff run**. Hold W until you go over the edge, then release it. Watch the tail bend on impact and the feet find their way back under the body. **X** restarts the run. **Charge through the meadow** gives you a long stretch of open ground. These two starting points use the original seed 7321. Sculpting can change both routes.
+
+| While playing as the T. rex | Controls |
+|---|---|
+| Walk, turn, brake and reverse | W, A, D and S, or the arrow keys |
+| Charge | Shift + W. Allow room to slow down. |
+| Sidestep at walking pace | Q and E, or Ctrl + left or right arrow |
+| Roar | R or Space. Turn on the speaker for sound. |
+| Look, zoom and centre | Drag, scroll and double-click |
+| Change view | C cycles chase, side, snout and overhead |
+| Slow motion and footwork | L for half speed, F for the skeleton and foot placement |
+| Explore or sculpt | V or B |
+
+On touch screens, push the stick forward and hold **Run** with the other hand. Tap **Sidestep** to switch between turning and stepping sideways. Swipe to orbit and pinch to zoom. The gear also has the scale colours, slow motion and footwork controls. The map returns you to Explorer when you choose a destination. Press **T** or tap the clock for sunsets and storms in either mode.
+
+The T. rex can step up low ledges, climb slopes and wade in shallow water. Switch to Explorer to swim. Steep walls and deep water stop a run. As in Explorer, trees, scenery and other animals allow passage. The skeleton and tail react to the ground. Very narrow tunnels and overhangs are approximate.
+
+## Build a course and fill a pool
+
+Open **Sculpt**. Dig and Build work on individual points, including inside caves. For **Wall**, drag a line or tap both ends. **Enclose** builds four walls. **Raise**, **Lower** and **Flatten** use opposite corners of a rectangle. The first corner gives the reference height. Use right-drag to look around on a PC, or switch to Dig to look around on a phone. Cancel a first point with **Cancel** or Escape. Each completed shape is one undo.
+
+Try **Lower** at 3 m depth on a flat hillside. Choose **Pour**, set the radius and tap the open ground in the pit. Each tap drops a sphere's worth of water. At a 3 m radius that is about 113 cubic metres. Cut a lower outlet and watch it drain. Pour fills the top opening exposed to the sky. Water enters the simulation immediately, even during the splash. Undo changes the land only. The water keeps flowing, including through a newly opened gap.
+
+Use **Save a playable copy** before closing. It keeps sculpted shapes and water levels, including water poured on untouched ground. Reopening starts you at the overlook in Explorer. A run, camera, scale colour and graphics choices are temporary. Keep the downloaded file separate from the build. Old HTML saves remain playable with their own version of the game.
+
+For slower computers, open the gear and choose **Performance**. This switches off 3D cloud lighting, sun and moon shadows, water reflections and fine lighting with higher resolution. Each has a separate switch. Try turning them back on one by one while watching the frame counter. Swimming, sculpting, weather, the clock and dinosaur physics remain available.
 
 ## Three places to visit
 
@@ -22,7 +53,7 @@ All four Waterworks tools change the actual landscape using the normal brushes. 
 
 Try digging below sea level under dry land. Leave a thick wall between the hollow and open water. The space stays dry while sealed. Connect it to the lagoon or another flooded passage and water can run through. To drain an upper pool, dig from below its waterline to a lower spot. A tunnel that rises above the water level will block the flow.
 
-The unedited ocean is a reservoir at sea level. Sculpting near or below the waterline creates local simulation grids. Neighbouring grids merge as you extend a canal. Settled grids sleep. Other active grids keep flowing while you travel. Extremely long diagonal canals can cost more memory and processor time because the grid includes the space between the bends.
+The unedited ocean is a reservoir at sea level. Pouring water or sculpting near the waterline creates local simulation grids. Neighbouring grids merge as you extend a canal. Settled grids sleep. Other active grids keep flowing while you travel. On an open slope, runoff can gather at the edge of a simulated area. Extend the channel to grow the area. Extremely long diagonal canals can cost more memory and processor time because the grid includes the space between the bends.
 
 The solver uses half-metre columns. A column can have multiple openings, each with its own floor, ceiling and water volume. Water crosses only through overlapping openings. Thin walls and narrow gaps may be missed. Filling a sealed pocket completely with rock can displace the last water upward. Rain and the decorative waterfall do not add water. There is no erosion or simulated air pressure.
 
@@ -65,7 +96,7 @@ To explore the new view, click the gear and select **High**. Open the map with *
 3. For a fair comparison, use the same file, browser, preset and render resolution on both computers. Leave the tab visible and close other demanding games if practical. Repeat with **Ultra**. The result is most useful when you can compare the same run under similar conditions.
 4. To keep the horizon and add plants near your feet, start on High, change **Ground cover** to **Dense** and slide **Grass & shrubs** to about **120 m**. The preset changes to Custom. Releasing a slider applies it. Choose a preset to restore its values.
 
-**View distance** controls the landscape and grouped canopy. **Individual trees** adjusts the range at which you can pick out separate trees. **Detailed branches** controls how far the most detailed tree models reach. **Grass & shrubs** controls the range of smaller plants and rocks. **Ground cover** changes their abundance. Lush and Dense add clusters of flowers, grass, reeds, ferns and stones where the habitat suits them. **Reflections & fine shading** also affects the render resolution. Turn it off to save GPU work.
+**View distance** controls the landscape and grouped canopy. **Individual trees** adjusts the range at which you can pick out separate trees. **Detailed branches** controls how far the most detailed tree models reach. **Grass & shrubs** controls the range of smaller plants and rocks. **Ground cover** changes their abundance. Lush and Dense add clusters of flowers, grass, reeds, ferns and stones where the habitat suits them. **Fine lighting & resolution** also affects the render resolution. Turn it off to save GPU work.
 
 These settings apply to the open copy. Each launch starts on Automatic. A saved game carries your land edits and game rules. GPU names, scores and graphics settings stay out of the downloaded game.
 
@@ -155,6 +186,9 @@ See [Checks.md](Checks.md) for tests and a repeatable flight, [Forest-notes.md](
 | src/flow-mesh.js | Local water surfaces and currents |
 | src/reef.js | Fish and seabed plants |
 | src/rex/ | Rex model, skeleton, route, blink and voice |
+| src/sidestep/ and src/rex-controls.js | Player T. rex, gait, falls, cameras and controls |
+| src/brush-panel.js, src/earthworks.js, src/picking.js and src/area-preview.js | Sculpting tools, shapes and previews |
+| src/tools.js | Falling water and splash effects for Pour |
 | src/fauna.js | Herd locations, sizes, colours and glider flights |
 | src/animal.js | Procedural shapes, markings and breathing |
 | src/rig.js | Skeleton, knee and elbow bends, pad orientation and tail movement |
@@ -192,6 +226,8 @@ The open sea remains at Y = 0. The camera adjusts its depth precision when it ha
 The animal models and landscape were made for Fernfall. The HTML includes the Three.js MIT notice and licences for Cormorant Garamond and DM Sans. No Afterlight, Minecraft or Path of Titans code, models or textures are bundled.
 
 ### Game hooks
+
+Keep the object passed to `myGame` and read its `playerRex` property during play. The player model is created the first time someone chooses **Be T. rex**. When `playerRex?.active` is true, use `playerRex.actor.x` and `playerRex.actor.z` to locate the animal. The camera may be many metres away.
 
 The `myGame` hook receives `hydro` and `rex` along with the usual objects. Read `weather.underwater` to check the camera. For any location, `hydro.waterAt(x,y,z)` returns null for a dry or solid interval. In a wet opening it returns the floor, ceiling, water level and depth. The query point is underwater if the returned level exceeds y. A bridge and the space under it can have different results. Use `rex?.skin.position` to find the rex when visible and `rex?.roar()` to animate a call. Sound follows the existing speaker control.
 

@@ -13,7 +13,9 @@ const touch={
   eco:  {horizon:1024,near:58, trees:320,low:33}
 };
 export function profile(mobile,quality='auto'){
-  return {density:1,effects:quality!=='eco'&&(!mobile||quality!=='auto'),...(mobile?touch:desktop)[quality]};
+  const lighting=quality!=='eco',fine=lighting&&(!mobile||quality!=='auto');
+  return {density:1,effects:fine,reflections:fine,clouds:lighting,shadows:lighting,
+    ...(mobile?touch:desktop)[quality]};
 }
 
 // Count completed draws over wall time. Neither simulation time (which is

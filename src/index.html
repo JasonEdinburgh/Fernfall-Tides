@@ -7,7 +7,7 @@
 </script>
 <style>@css</style></head>
 <body>
-<canvas id="world" aria-label="Explore Fernfall Horizons · Tides. Drag to look, WASD to move, F to fly, E to sculpt, M to travel."></canvas>
+<canvas id="world" aria-label="Explore Fernfall Horizons · Tides. Drag to look, WASD to move, F to fly, E to sculpt, M to travel, V to play as a T. rex."></canvas>
 <div id="shade"></div>
 <div id="fps" aria-label="Frames per second"><b>–</b> FPS</div>
 <section id="weather" aria-label="Time and weather">
@@ -30,7 +30,18 @@
   <button id="look" title="Drag to look or double-click to lock the mouse"><kbd>Mouse</kbd> Look</button>
   <button id="fly"><kbd>F</kbd><span>Fly</span></button>
   <button id="sculpt"><kbd>E</kbd><span>Sculpt</span></button>
+  <button id="beRex" title="Play as a T. rex here (V)"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 17C9 10 5 7 2 6c1 6 3 10 6 13-2 2-2 5 0 7 2 2 4 1 7 1s5 1 7-1c2-2 2-5 0-7 4-4 6-9 7-13-5 1-8 6-11 11 1-7 0-12-3-16-3 4-4 9-3 16Z"/></svg>Be T. rex<kbd>V</kbd></button>
 </nav>
+<section id="rexStats" hidden aria-label="T. rex movement">
+  <span id="gait">Standing</span><strong id="speed">0</strong><small>km/h</small><i></i>
+</section>
+<nav id="rexBar" hidden aria-label="T. rex controls">
+  <button id="explore" title="Explore on foot (V)"><kbd>V</kbd>Explore</button>
+  <button id="rexSculpt" title="Sculpt around here (B)"><kbd>B</kbd>Sculpt</button>
+  <button id="view" title="Change camera (C)"><kbd>C</kbd>View</button>
+  <button id="call" title="Roar (R or Space)"><kbd>R</kbd>Roar</button>
+</nav>
+<div id="rexPad" hidden><button id="run">Run</button><button id="strafe" aria-pressed="false">Sidestep</button></div>
 <div id="options">
   <button id="openAtlas" class="disc" title="World atlas (M)" aria-label="World atlas">
     <svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2Z M8 3v15m8-12v15"/></svg>
@@ -44,12 +55,7 @@
 </div>
 <div id="stick" class="touch"><i></i></div>
 <div id="lift" class="touch"><button class="disc" id="up" aria-label="Jump or rise">↑</button><button class="disc" id="down" aria-label="Descend" hidden>↓</button></div>
-<div id="brush" hidden>
-  <button id="dig" aria-pressed="true">Dig</button><button id="build" aria-pressed="false">Build</button>
-  <label><span id="size">2 m</span><input id="radius" type="range" min=".5" max="9" step=".5" value="2" aria-label="Brush radius"></label>
-  <button id="undo" aria-label="Undo edit" title="Undo (Ctrl Z)">↶</button>
-  <button id="done">Done</button>
-</div>
+<div id="brush" hidden></div>
 <div id="waterTools" hidden role="group" aria-label="Waterworks">
   <button id="poolDepth" disabled title="Dive into the basin when it is deep enough">Dry basin</button>
   <button id="basin">Dig basin</button><button id="channel">Channel</button>
@@ -73,7 +79,10 @@
       <label class="distance"><span>Detailed branches <output id="nearValue" for="near"></output></span><input id="near" type="range" aria-label="Detailed branch distance"></label>
       <label class="distance"><span>Grass &amp; shrubs <output id="lowValue" for="low"></output></span><input id="low" type="range" aria-label="Grass and shrub distance"></label>
       <label>Ground cover<select id="density"><option value="1">Standard</option><option value="1.5">Lush</option><option value="2">Dense</option></select></label>
-      <label>Reflections &amp; fine shading<input id="effects" type="checkbox"></label>
+      <label>Fine lighting &amp; resolution<input id="effects" type="checkbox"></label>
+      <label>Water reflections<input id="reflections" type="checkbox"></label>
+      <label>3D cloud lighting<input id="clouds" type="checkbox"></label>
+      <label>Sun &amp; moon shadows<input id="shadows" type="checkbox"></label>
       <label><span>Show frame rate <small class="shortcut">F3</small></span><input id="showFps" type="checkbox" checked></label>
     </section>
     <section class="play" aria-label="Play and test">
@@ -85,6 +94,18 @@
       <label>Look sensitivity<input id="sensitivity" type="range" min="0.35" max="2" step=".05" value="1"></label>
       <details><summary>How to play</summary>
       <p id="controls">Drag to look around or double-click for mouse capture. Press Esc to release. Press M for the world atlas. Use WASD to move, Shift to hurry and Space to jump. When flying or swimming, Space rises and C dives. Swim into deep water or choose Lagoon reef on the map. Visit Waterworks to dig channels or T. rex beach to try the roar.</p>
+      <p>Press V to change between explorer and T. rex. Use Sculpt to build a course. Drag across the ground to draw a wall or shape, or select both ends. Flatten uses the height of your first corner. Pour drops water. Undo changes the land, so water can keep flowing.</p>
+      <p>As a T. rex, steer with A and D, run with Shift + W, brake with S and sidestep with Q and E. Drag to orbit, scroll to zoom, double-click to centre. C changes the view. R roars, B opens Sculpt, L slows time, F shows footwork and X resets your run.</p>
+      </details>
+      <details id="rexSettings"><summary>Play as a T. rex</summary>
+        <label>Scales<select id="colour"><option value="0">Amber</option><option value="168">Lagoon</option><option value="-87">Orchid</option></select></label>
+        <div id="rexExtras" hidden>
+          <label>Half speed<input id="slow" type="checkbox"></label>
+          <label>Show footwork<input id="inspect" type="checkbox"></label>
+          <button id="restart">Restart this run</button>
+        </div>
+        <button id="tumble">Try a cliff run</button>
+        <button id="sprint">Charge through the meadow</button>
       </details>
       <button id="last" hidden>Fly to last edit</button>
       <button id="home">Return to the overlook</button>

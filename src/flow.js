@@ -31,6 +31,32 @@ export function scan(c){
   return spans;
 }
 const overlap=(a,b)=>min(a.ceiling,b.ceiling)-max(a.floor,b.floor);
+// All grid cells have the same area, so summing the displaced depths is
+// enough. Sweep upward from the lowest surface. A cell joins at its current
+// level and leaves when it reaches a roof. Only a fully enclosed component
+// needs the pressure storage used by tick().
+function fillSurfaces(targets,depth,cap=true){
+  const events=[];
+  for(const s of targets){
+    const level=s.floor+s.depth;
+    if(cap&&level>=s.ceiling)continue;
+    events.push({h:level,change:1});
+    if(cap&&s.ceiling<Infinity)events.push({h:s.ceiling,change:-1});
+  }
+  events.sort((a,b)=>a.h-b.h);
+  let count=0,line=0;
+  for(const {h,change} of events){
+    const needed=(h-line)*count;
+    if(count&&needed>=depth){line+=depth/count;depth=0;break;}
+    depth-=needed;line=h;count+=change;
+  }
+  if(count){line+=depth/count;depth=0;}
+  if(events.length)for(const s of targets){
+    const level=cap?min(line,s.ceiling):line;
+    s.depth+=max(0,level-(s.floor+s.depth));
+  }
+  if(cap&&depth>1e-10)fillSurfaces(targets,depth,false);
+}
 export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
     inherit=[],columnAt=terrain.column}={}){
   const area=step*step,cells=[],edges=[],list=[],wetEdges=[];
@@ -76,9 +102,48 @@ export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
     awake=true;quiet=0;revision++;
   }
   rebuild();
+  // A large terrace can replace thousands of wet cells at once. Visit each
+  // formerly connected body of water once, even when it meets several cuts.
+  function displaceArea(before,extra){
+    const displaced=new Map(extra.map(e=>[e.prev,e.left]));
+    const visited=new Set(),pending=[];
+    for(const {i,j,prev} of extra){
+      if(visited.has(prev))continue;
+      const queue=[{k:i+j*nx,s:prev}],targets=new Set();
+      visited.add(prev);
+      let total=0;
+      for(let q=0;q<queue.length;q++){
+        const {k,s}=queue[q];
+        const top=min(s.ceiling,s.floor+s.depth);
+        total+=displaced.get(s)??0;
+        // A surviving void must overlap the water itself. Overlap with just
+        // the air above it would put displaced water on top of a new wall.
+        for(const t of cells[k])
+          if(min(top,t.ceiling)>max(s.floor,t.floor))targets.add(t);
+        const visit=u=>{
+          for(const t of before[u]){
+            if(!t.depth||visited.has(t))continue;
+            const sill=max(s.floor,t.floor);
+            if(min(top,t.ceiling,t.floor+t.depth)<=sill||overlap(s,t)<=.006)continue;
+            visited.add(t);queue.push({k:u,s:t});
+          }
+        };
+        if(k%nx)visit(k-1);if(k%nx<nx-1)visit(k+1);
+        if(k>=nx)visit(k-nx);if(k<cells.length-nx)visit(k+nx);
+      }
+      // When the whole body became rock, keep the old fallback local. Use
+      // a remaining opening in its footprint before displacing upward.
+      if(!targets.size)for(const {k,s} of queue)if(displaced.has(s))
+        targets.add(cells[k].find(t=>overlap(s,t)>.004)??cells[k].at(-1));
+      pending.push({targets,total});
+    }
+    // Unedited columns are shared by before and cells. Defer writes until
+    // every traversal has observed the original waterline.
+    for(const {targets,total} of pending)fillSurfaces(targets,total);
+  }
   // Re-sample only columns touched by a terrain stamp. Keep wet volume
   // where the old and new voids overlap and displace the remainder locally.
-  function refresh(x,z,radius){
+  function refresh(x,z,radius,areaEdit=false){
     const r=radius+.4;
     const i0=max(0,ix(x-r)),i1=min(nx-1,ix(x+r)),j0=max(0,iz(z-r)),j1=min(nz-1,iz(z+r));
     if(i1<i0||j1<j0)return;
@@ -102,6 +167,10 @@ export function createFlow(terrain,{minX=-12,minZ=18,nx=48,nz=48,step=.5,sea=0,
       }
     }
     if(!changed)return;
+    if(areaEdit&&extra.length>64){
+      displaceArea(before,extra);
+      rebuild();return;
+    }
     for(const {i,j,prev,left} of extra){
       // Follow the former open path to the nearest place this water can
       // still occupy. Do not pour it over the new dam or through a roof.

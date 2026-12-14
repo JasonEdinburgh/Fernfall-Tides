@@ -66,17 +66,20 @@ export function createFlowMesh(flow){
       }
       const ref=sum/n;
       for(let k=0;k<4;k++){
-        let y,vx=0,vz=0;
+        let y,vx=0,vz=0,depth=0;
         if(mask&(1<<k)){
           const s=columns[k][cursor[k]];
-          y=levels[k];vx=s.vx||0;vz=s.vz||0;
+          y=levels[k];vx=s.vx||0;vz=s.vz||0;depth=s.depth;
           seek(k,cursor[k]-1);
         }else y=bank(k,ref);
         const x=xx[k],z=zz[k];
-        if(flow.sea!==null&&(x===0||x===nx||z===0||z===nz))y=flow.sea??0;
+        // Only ocean edges join the sea plane. A stream poured onto a
+        // hillside must not sprout a vertical curtain down to sea level.
+        if(flow.sea!==null&&(x===0||x===nx||z===0||z===nz)&&
+           columns[k].some(s=>s.floor<flow.sea&&s.ceiling>=flow.sea))y=flow.sea;
         const p=4*count+k;
         position.setXYZ(p,minX+x*step,y,minZ+z*step);
-        flux.setXYZ(p,vx,vz,Math.sqrt(vx*vx+vz*vz));
+        flux.setXYZ(p,vx,vz,depth);
       }
       count++;
     }

@@ -1,3 +1,9 @@
+import {createBrushPanel} from './brush-panel.js';
+import {areaEntry,dimensions} from './earthworks.js';
+import {createAreaPreview} from './area-preview.js';
+import {makePicker} from './picking.js';
+import {createPour} from './tools.js';
+import {rexControls} from './rex-controls.js';
 import {graphicsControls} from './graphics.js';
 import {adjustDepth} from './depth.js';
 import {createFlight} from './flight.js';
@@ -38,14 +44,16 @@ function start(){
   document.querySelector('#brand p').textContent=island.subtitle;
   if(mobile){
     body.classList.add('mobile');
-    $('controls').textContent='Drag the left stick to move. Swipe to look around. Tap the map to travel to the reef, T. rex or Waterworks. Swim into deep water and use the arrows to dive or rise. Tap Fly and use the arrows to change altitude. In Sculpt mode, tap the land to dig or build.';
+    $('controls').textContent='Drag the left stick to move. Swipe to look around. Tap the map to travel to the reef, T. rex or Waterworks. Swim into deep water and use the arrows to dive or rise. Tap Fly and use the arrows to change altitude. In Sculpt, tap the land to dig, build or pour water. Drag shapes or tap two corners. As a T. rex, hold Run while steering, or tap Sidestep to change the stick. Pinch to zoom.';
   }
   const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',alpha:false});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.087,6700);
-  let eco=mobile;
+  let eco=mobile,reflections=!mobile;
   function resize(){
     const ratio=innerWidth/innerHeight;
-    camera.aspect=ratio;camera.fov=ratio<1?79:64;camera.updateProjectionMatrix();
+    camera.aspect=ratio;
+    if(!body.classList.contains('playingRex'))camera.fov=ratio<1?79:64;
+    camera.updateProjectionMatrix();
     const scale=eco?.85:1.55,budget=eco?950000:3200000;
     renderer.setPixelRatio(Math.min(devicePixelRatio,scale,Math.sqrt(budget/(innerWidth*innerHeight))));
     renderer.setSize(innerWidth,innerHeight,false);
@@ -75,17 +83,26 @@ function start(){
   const audio=ambience(),rain=createRain(scene,terrain,mobile);
   const rex=island.dinosaurs?createRex(scene,terrain,{...options,onRoar:play=>audio.roar(play)}):null;
   const reef=createReef(scene,terrain,options);
+  function grow(time,testing=false){
+    terrain.update(pos);
+    if(!flora)return;
+    const target=!testing&&rider.active?rider.player.skin:null;
+    flora.focusRex(target?.position??null,target?.rotation.y);
+    flora.update(time,camera);
+  }
   function preview(){
     localConditions();
     wx.update(0,camera,terrain);rain(wx,camera);
-    terrain.update(pos);flora?.update(time,camera);fauna?.update(time,camera);rex?.update(time,camera,0);reef.update(time,camera,wx.underwater);falls(time);lighting.update(time,camera);
-    adjustDepth(camera,terrain);water.update(time,camera,eco?'eco':'fine');draw(scene,eco,wx);
+    grow(time);fauna?.update(time,camera);rex?.update(time,camera,0);reef.update(time,camera,wx.underwater);falls(time);lighting.update(time,camera);
+    if(!rider.active)adjustDepth(camera,terrain);
+    water.update(time,camera,reflections?'fine':'eco');draw(scene,eco,wx);
   }
-  function applyGraphics(settings){
+  function applyGraphics(settings,landChanged){
+    reflections=settings.reflections;
     const reduced=!settings.effects;
     if(eco!==reduced){eco=reduced;resize();}
     slow=0;fps.reset();
-    terrain.setDetail(settings);flora?.setDetail(settings);
+    if(landChanged){terrain.setDetail(settings);flora?.setDetail(settings);}
     lighting.setDetail(settings);water.setDetail(settings);
     renderer.shadowMap.needsUpdate=true;
     if(menu.open)preview();
@@ -98,6 +115,36 @@ function start(){
   let stickX=0,stickY=0,stickId,drag,altTimer;
   const locked=()=>document.pointerLockElement===canvas;
   const release=()=>{if(locked())document.exitPointerLock();};
+  const rider=rexControls({scene,camera,terrain,hydro,mobile,notify,audio},{
+    keys,start:playRex,exit:explore
+  });
+  function playRex(route){
+    release();velocityReset();cancelArea();
+    if(rider.active)explore(false);
+    const start=route==='cliff'?[58,-20,-Math.PI]:route==='meadow'?[-917,381,Math.PI]:[pos.x,pos.z,yaw];
+    if(!rider.enter(...start))return;
+    flight=edit=workshop=swimming=grounded=false;
+    mode();moving();renderer.shadowMap.needsUpdate=true;
+    if(route==='cliff'){
+      rider.view();
+      notify(mobile?'Push forward to go over the edge':'Hold W to run off the edge · X to try again');
+    }else{
+      notify(mobile?'Hold Run and push forward · Swipe to look':'Shift + W to charge · Q and E to sidestep · R to roar',3650);
+    }
+  }
+  function explore(build){
+    const here=rider.leave();
+    if(!here)return;
+    velocityReset();
+    yaw=here.yaw;pitch=build?-.82:-.09;
+    const ground=terrain.height(here.x,here.z);
+    const wet=hydro.waterAt(here.x,ground+.45,here.z);
+    feet=Math.max(ground,wet?.level??ground)+(build?10:0);
+    pos.set(here.x,feet+1.75,here.z);
+    flight=edit=build;grounded=!flight;
+    aim();mode();moving();renderer.shadowMap.needsUpdate=true;
+    notify(build?'Shape your course · Be T. rex to try it':'Exploring on foot');
+  }
   function aim(){camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld();}
   function look(dx,dy){
     const sensitivity=Number($('sensitivity').value)*(mobile?.005:locked()?.0024:.004);
@@ -108,6 +155,7 @@ function start(){
     altTimer=setTimeout(()=>{if(!edit&&!flight&&!locked()&&!keys.size&&!drag&&stickId==null)body.classList.remove('moving')},5200);
   }
   function mode(){
+    if(!edit)cancelArea();
     $('fly').setAttribute('aria-pressed',String(flight));
     $('fly').querySelector('span').textContent=flight?'Walk':'Fly';
     $('sculpt').setAttribute('aria-pressed',String(edit));
@@ -124,10 +172,10 @@ function start(){
   }
   function sculpt(){
     workshop=false;edit=!edit;release();mode();moving();
-    if(edit)notify(mobile?'Tap the ground to sculpt · Swipe to look':'Click the ground to sculpt · Drag to look · Ctrl Z to undo');
-    else notify('Exploring');
+    if(!edit)notify('Exploring');
   }
   function reset(){
+    rider.leave();
     flight=edit=workshop=swimming=false;velocityReset();
     yaw=innerWidth<innerHeight?.115:0;pitch=-.047;
     const [x,z]=island.start;
@@ -138,6 +186,7 @@ function start(){
     body.classList.remove('moving');
   }
   function velocityReset(){
+    rider.clear();
     keys.clear();vel.set(0,0,0);vertical=0;stickX=stickY=0;stickId=drag=null;$('stick').firstElementChild.style.transform='';
   }
 
@@ -220,23 +269,83 @@ function start(){
     pos.y=T.MathUtils.lerp(pos.y,feet+1.75+bob,1-Math.exp(-(flight||!grounded?27:16)*dt));
     pos.y=clamp(pos.y,feet+1.35,feet+1.84);camera.updateMatrixWorld();
   }
-  const ray=new T.Raycaster(), cursor=new T.Vector2(),point=new T.Vector3();
+  const point=new T.Vector3(),reach=190,cast=makePicker(terrain,camera,reach);
   const marker=new T.Mesh(new T.SphereGeometry(1,32,20),new T.MeshBasicMaterial({transparent:true,opacity:.27,depthWrite:false,color:0xffce76}));
   scene.add(marker);marker.visible=false;marker.renderOrder=10;
-  let pointer=null;
-  function pick(p){
-    cursor.set(2*p.x/innerWidth-1,1-2*p.y/innerHeight);
-    ray.setFromCamera(cursor,camera);ray.far=190;
-    const hit=ray.intersectObjects(terrain.group.children,false)[0];
-    if(hit){point.copy(hit.point);return true;}
-    if(add&&ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),point))return point.distanceTo(pos)<=ray.far;
-    return false;
+  let pointer=null,first=null;
+  const pour=createPour(scene,terrain,hydro);
+  const survey=createAreaPreview(scene,terrain);
+  const tools=createBrushPanel(tool=>{
+    cancelArea();
+    add=tool==='build';
+    marker.material.color.setHex(tool==='pour'?0x65ddec:add?0x9bfdab:0xffce76);
+    marker.visible=false;
+    $('message').classList.remove('show');
+  });
+  const isArea=()=>tools.tool!=='pour'&&tools.tool!=='dig'&&tools.tool!=='build';
+  function cancelArea(){
+    first=null;
+    if(drag?.drawing)drag=null;
+    $('cancelArea').hidden=true;
+    survey.hide();tools.feedback('');
   }
-  function refresh(x,y,z,radius,fill){
-    hydro.refresh(x,y,z,radius,fill);reef.refresh(x,z,radius);rex?.reground(x,z,radius);
+  $('cancelArea').onclick=cancelArea;
+  function terrainPoint(p){
+    if(!p||!pick(p))return null;
+    const {x,z}=point,y=terrain.height(x,z);
+    // The area tools act on the surface. Don't translate a click on a
+    // cave floor to a point on the unseen roof above the player.
+    if(y>point.y+.6&&terrain.density(x,point.y+.45,z)<-.05)return null;
+    return {x,z,y};
+  }
+  function selection(b){
+    if(!b||!first)return null;
+    const dx=Math.abs(first.x-b.x),dz=Math.abs(first.z-b.z);
+    if(tools.tool==='wall'?Math.hypot(dx,dz)<.25:Math.min(dx,dz)<.25)return null;
+    return areaEntry(tools.tool,first,b,tools.height,tools.width);
+  }
+  function beginArea(p){
+    const a=terrainPoint(p);if(!a)return false;
+    if(!first){first=a;$('cancelArea').hidden=false;}
+    survey.anchor(first.x,first.y,first.z);
+    return true;
+  }
+  function aimArea(p){
+    if(first&&pos.distanceTo(first)>reach){
+      cancelArea();notify('First point out of reach · Start a new shape');return;
+    }
+    const b=terrainPoint(p);
+    if(!first){
+      if(b)survey.anchor(b.x,b.y,b.z);else survey.hide();
+      return;
+    }
+    const entry=selection(b);
+    if(entry){
+      survey.show(entry);tools.feedback(dimensions(entry));
+    }else{
+      survey.anchor(first.x,first.y,first.z);
+      tools.feedback(tools.tool==='wall'?'Choose the other end':'Choose the opposite corner');
+    }
+  }
+  function finishArea(p){
+    const entry=selection(terrainPoint(p));
+    if(!entry){
+      aimArea(null);return;
+    }
+    const what={wall:'Wall raised',rim:'Courtyard enclosed',level:'Site levelled',raise:'Land raised',lower:'Land lowered'}[tools.tool];
+    cancelArea();
+    if(stampAt(entry))notify(what+' · '+dimensions(entry),1500);
+  }
+  function pick(p){
+    return cast(p,point,add);
+  }
+  function refresh(x,y,z,radius,fill,shape){
+    hydro.refresh(x,y,z,radius,fill,shape);
+    reef.refresh(x,z,radius);rex?.reground(x,z,radius);
     water.refresh(x,z,radius);flora?.refresh(x,z,radius);fauna?.reground(x,z,radius);
+    rider.invalidate();
     renderer.shadowMap.needsUpdate=true;
-    if(terrain.density(pos.x,feet+(swimming?1.12:.35),pos.z)>0){
+    if(!rider.active&&terrain.density(pos.x,feet+(swimming?1.12:.35),pos.z)>0){
       const limit=terrain.density(pos.x,pos.y,pos.z)>0?Infinity:pos.y;
       feet=Math.max(feet,terrain.ground(pos.x,pos.z,limit)-(swimming?.81:0));pos.y=feet+1.75;
     }
@@ -244,23 +353,22 @@ function start(){
   }
   function stamp(p){
     if(!pick(p))return notify('Aim at closer ground');
+    if(tools.tool==='pour'){
+      if(!pour(point.x,point.y,point.z,+$('radius').value))notify('Aim at open ground to drop water');
+      return;
+    }
     stampAt([point.x,point.y,point.z,+$('radius').value,add]);
   }
   function stampAt(entry){
-    const [x,y,z,r,fill]=entry;
-    if(fill&&Math.hypot(pos.x-x,pos.y-y,pos.z-z)<r+.4)return notify('Step back to build here');
-    if(terrain.edit(...entry)){log.push(entry);refresh(...entry);}
+    const [x,y,z,r,fill,shape]=entry;
+    if(!shape&&fill&&Math.hypot(pos.x-x,pos.y-y,pos.z-z)<r+.4)return notify('Step back to build here');
+    if(terrain.edit(...entry)){log.push(entry);refresh(...entry);return true;}
   }
   function undo(){
+    cancelArea();
     const result=terrain.undo();if(!result)return notify('No edits to undo');
-    log.pop();refresh(result.x,result.y,result.z,result.radius,!result.add);notify('Edit undone',1100);
+    log.pop();refresh(result.x,result.y,result.z,result.radius,!result.add,result.shape);notify('Edit undone',1100);
   }
-  function brush(build){
-    add=build;$('dig').setAttribute('aria-pressed',String(!add));$('build').setAttribute('aria-pressed',String(add));
-    marker.material.color.setHex(add?0x9bfdab:0xffce76);
-  }
-  $('dig').onclick=()=>brush(false);$('build').onclick=()=>brush(true);
-  $('radius').oninput=e=>$('size').textContent=e.target.value+' m';
   $('undo').onclick=undo;$('done').onclick=sculpt;
   $('move').onclick=()=>notify('WASD to move · Shift to hurry · Space to jump');
   $('look').onclick=()=>notify('Drag to look or double-click the view to capture your mouse');
@@ -270,6 +378,7 @@ function start(){
     catch{notify('Sound is unavailable in this browser');}
   };
   function visit(x,y,z,heading,tilt,label,duration){
+    rider.leave();
     workshop=swimming=false;
     velocityReset();flight=true;edit=grounded=false;
     feet=Math.max(y-1.75,terrain.height(x,z)+3,1);
@@ -277,6 +386,7 @@ function start(){
     renderer.shadowMap.needsUpdate=true;
   }
   function focusSite(site){
+    rider.leave();
     if(site==='rex'){
       const x=24,z=52;
       visit(x,10.3,z,Math.atan2(x-26,z-39),-.29,'T. rex beach');
@@ -339,10 +449,11 @@ function start(){
       if(depth.textContent!==label)depth.textContent=label;
     }
     const near=rex&&rex.skin.visible&&Math.hypot(pos.x-27,pos.z-35.8)<26;
-    $('roar').hidden=!near||workshop||edit||wx.underwater;
+    $('roar').hidden=rider.active||!near||workshop||edit||wx.underwater;
   }
   const atlas=createAtlas({terrain,camera,visit,home:reset,focusSite,hasRex:!!rex});
   function chart(){
+    cancelArea();
     if(atlas.open){atlas.close();return;}
     if(menu.open)menu.close();
     release();velocityReset();atlas.showModal();
@@ -354,6 +465,7 @@ function start(){
     menu.close();visit(x,Math.max(y,0)+12,z+11,0,-.8,'Last edit');
   };
   function settings(){
+    cancelArea();
     if(menu.open){menu.close();return;}
     release();velocityReset();$('last').hidden=!log.length;controls.info();menu.showModal();
   }
@@ -378,7 +490,7 @@ function start(){
   };
   // A second finger can select tools while the first is still moving.
   // Some browsers omit the synthetic click following a multi-touch drag.
-  if(mobile)for(const button of document.querySelectorAll('#tips button,#options button,#brush button,#waterTools button,#roar')){
+  if(mobile)for(const button of document.querySelectorAll('#tips button,#options button,#brush button,#waterTools button,#roar,#rexBar button,#strafe')){
     let press;
     button.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')press=e.pointerId;});
     button.addEventListener('pointerup',e=>{
@@ -399,7 +511,17 @@ function start(){
     if(e.code==='KeyM'&&!e.repeat){chart();return;}
     if(menu.open||atlas.open)return;
     if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();if(!e.repeat)undo();return;}
-    if(e.altKey||e.metaKey||e.ctrlKey&&e.code!=='ControlLeft')return;
+    if(e.altKey||e.metaKey)return;
+    if(e.code==='KeyV'&&!e.ctrlKey){
+      if(!e.repeat&&island.dinosaurs){if(rider.active)explore(false);else playRex();}
+      return;
+    }
+    if(rider.active){
+      if(e.code==='Escape'&&!e.repeat)settings();
+      else rider.keyboard(e);
+      return;
+    }
+    if(e.ctrlKey&&e.code!=='ControlLeft')return;
     if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     if(e.repeat)return;
     keys.add(e.code);
@@ -407,31 +529,53 @@ function start(){
     if(e.code==='KeyF')fly();
     if(e.code==='Space')jump();
     if(e.code==='KeyE')sculpt();
+    if(e.code==='Escape'&&first){cancelArea();return;}
     if(e.code==='Escape'&&!locked()){if(edit)sculpt();else settings();}
   });
-  addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',velocityReset);
+  addEventListener('keyup',e=>keys.delete(e.code));
+  addEventListener('blur',()=>{cancelArea();velocityReset();});
   document.addEventListener('pointerlockchange',()=>{mode();moving();drag=null;});
   document.addEventListener('pointerlockerror',()=>notify('Drag to look around'));
-  canvas.ondblclick=()=>{if(!edit&&!mobile&&!locked())canvas.requestPointerLock?.()?.catch(()=>notify('Drag to look around'));};
+  canvas.ondblclick=()=>{
+    if(rider.active)return rider.recenter();
+    if(!edit&&!mobile&&!locked())canvas.requestPointerLock?.()?.catch(()=>notify('Drag to look around'));
+  };
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
+    if(rider.active)return rider.drag(e);
     if(locked()||drag)return;
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0};
+    pointer={x:e.clientX,y:e.clientY};
+    const drawing=edit&&isArea()&&e.button===0,finishing=!!first;
+    if(drawing&&!beginArea(pointer))return notify('Choose nearby open ground · Use Dig or Build inside caves');
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,drawing,finishing,lookOnly:e.button!==0};
     canvas.setPointerCapture(e.pointerId);moving();
   };
   canvas.onpointermove=e=>{
+    if(rider.active)return rider.drag(e);
     if(locked()){look(e.movementX,e.movementY);return;}
     pointer={x:e.clientX,y:e.clientY};
     if(e.pointerId!==drag?.id)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.d+=Math.hypot(dx,dy);
-    if(drag.d>3)look(dx,dy);drag.x=e.clientX;drag.y=e.clientY;
+    if(drag.d>3&&!drag.drawing)look(dx,dy);
+    drag.x=e.clientX;drag.y=e.clientY;
   };
   canvas.onpointerup=e=>{
+    if(rider.active)return rider.drag(e);
     if(drag?.id!==e.pointerId)return;
-    if(edit&&drag.d<7)stamp({x:e.clientX,y:e.clientY});
+    const released={x:e.clientX,y:e.clientY};
+    if(drag.drawing){
+      if(drag.finishing||drag.d>=5)finishArea(released);
+      else aimArea(null);
+    }else if(drag.lookOnly&&drag.d<7&&first)cancelArea();
+    else if(edit&&!isArea()&&!drag.lookOnly&&drag.d<7)stamp(released);
+    if(e.pointerType==='touch')pointer=null;
     drag=null;moving();
   };
-  canvas.onpointerleave=()=>pointer=null;canvas.onpointercancel=()=>drag=null;
+  canvas.onpointerleave=()=>pointer=null;
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+    if(rider.active)return rider.drag(e);
+    if(drag?.id===e.pointerId){drag=null;pointer=null;cancelArea();}
+  };
   const stick=$('stick');
   stick.onpointermove=e=>{
     if(stickId!==e.pointerId)return;
@@ -447,7 +591,7 @@ function start(){
     $(id).onlostpointercapture=()=>keys.delete(code);
   }
   reset();
-  custom=myGame({THREE:T,scene,camera,terrain,notify,weather:wx,hydro,rex});
+  custom=myGame({THREE:T,scene,camera,terrain,notify,weather:wx,hydro,rex,get playerRex(){return rider.player;}});
   let time=0,prev=0,slow=0,frames=0,paused=false;
   function frame(ms){
     const elapsed=(ms-prev)*.001,dt=Math.min(.085,elapsed);prev=ms;
@@ -458,18 +602,22 @@ function start(){
         testFlight.tick();
         if(!testFlight.running){requestAnimationFrame(frame);return;}
       }else{
-        time+=dt;hydro.advance(dt);walk(dt);
+        time+=dt;hydro.advance(dt);pour.update(dt);
+        if(rider.active)rider.update(dt,stickX,stickY);
+        else walk(dt);
       }
       const renderTime=time+(testing?$('flightProgress').value:0);
       // Keep sky updates and rain at the regular rate for a representative flight.
       localConditions();wx.update(dt,camera,terrain,testing);rain(wx,camera);audio.update(wx,camera);
-      terrain.update(pos);flora?.update(renderTime,camera);fauna?.update(renderTime,camera,testing?0:dt);
+      grow(renderTime,testing);fauna?.update(renderTime,camera,testing?0:dt);
       rex?.update(renderTime,camera,testing?0:dt);reef.update(renderTime,camera,wx.underwater);falls(renderTime);
       if(!testing)custom?.(time,dt);
       lighting.update(renderTime,camera);marker.visible=false;
-      adjustDepth(camera,terrain);
-      water.update(renderTime,camera,eco?'eco':'fine');
-      if(!testing&&edit&&!mobile&&pointer&&!drag&&pick(pointer)){
+      if(testing||!rider.active)adjustDepth(camera,terrain);
+      water.update(renderTime,camera,reflections?'fine':'eco');
+      if(!testing&&edit&&isArea()){
+        aimArea(drag&&!drag.drawing?null:pointer);
+      }else if(!testing&&edit&&!mobile&&pointer&&!drag&&pick(pointer)){
         marker.position.copy(point);marker.scale.setScalar(+$('radius').value);marker.visible=true;
       }
       draw(scene,eco,wx);fps.tick();

@@ -1,9 +1,36 @@
-Fernfall Horizons · Tides
+Fernfall Horizons · Tides 0.7.0 · Rampage
 
 Open Fernfall-Tides.html in a browser with hardware acceleration. On a PC,
 that single file is all you need. Keep your older saved worlds too.
 
-Press M or tap the map. Try the three new places at the top.
+Choose Be T. rex or press V. Press V again to explore on foot.
+
+Two fun starts
+  Gear → Play as a T. rex → Try a cliff run. Hold W, let go at the edge
+  and watch the dinosaur tumble and get back up. X tries again.
+  Choose Charge through the meadow for a long run. Hold Shift + W.
+
+As the T. rex
+  W goes forward. A and D steer. S brakes and backs up.
+  Q and E sidestep at walking speed. R or Space roars. C changes view.
+  Turn on the speaker for sound. Drag to look, scroll to zoom.
+  L slows the action. F shows the skeleton. B opens Sculpt in flight.
+  On touch screens, hold Run while pushing the stick forward. Tap
+  Sidestep to switch the stick between turning and sideways steps.
+  The dinosaur can wade. Choose Explore to swim.
+
+Make a course
+  Drag a wall or tap its two ends. Drag a rectangle to enclose, flatten,
+  raise or lower the land. The first corner sets the reference height.
+  Lower a patch, then choose Pour and tap inside to fill it with water.
+  Undo changes the land. Water that has fallen stays in the world.
+  Choose Be T. rex to try your course.
+
+If it runs slowly, choose the gear and set Graphics to Performance.
+Try turning on clouds, shadows or reflections one at a time.
+
+Exploring on foot or in flight
+  Press M or tap the map. Try the three places at the top.
 
 Lagoon reef
   Swim among the fish and kelp. Look where you want to go and move forward.
