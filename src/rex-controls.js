@@ -8,17 +8,20 @@ const nav=[...lateral,'KeyW','KeyS','ArrowUp','ArrowDown','KeyQ','KeyE','ShiftLe
 // receives movement and owns the camera. Allocate the extra rig on demand.
 export function rexControls(options,{keys,start,exit}){
   const {notify,mobile}=options;
-  let player,running=false,strafe=false;
+  let player,running=false,strafe=false,swimming=false;
+  const swimKeys=new Set();
   const taps=new Set(),points=new Map();
   const down=(...codes)=>Number(codes.some(code=>keys.has(code)||taps.has(code)));
   function clear(){
-    running=false;taps.clear();points.clear();
-    $('run').classList.remove('held');
+    running=false;taps.clear();points.clear();swimKeys.clear();
+    for(const id of ['run','rexRise','rexDive'])$(id).classList.remove('held');
   }
   function display(active){
     document.body.classList.toggle('playingRex',active);
     for(const id of ['rexBar','rexStats','rexExtras'])$(id).hidden=!active;
     $('rexPad').hidden=!active||!mobile;
+    swimming=false;
+    $('rexDive').hidden=$('rexRise').hidden=true;
     $('rexSettings').open=active;
     strafe=false;$('strafe').setAttribute('aria-pressed','false');
     clear();
@@ -30,7 +33,7 @@ export function rexControls(options,{keys,start,exit}){
   function enter(x,z,yaw){
     player??=createPlayer(options);
     if(!player.enter(x,z,yaw)){
-      notify('Look for open ground on land, then try Be T. rex again');
+      notify('Find open ground or water, then try Be T. rex again');
       return false;
     }
     player.paint(+$('colour').value);
@@ -70,10 +73,17 @@ export function rexControls(options,{keys,start,exit}){
     $('run').setPointerCapture(e.pointerId);running=true;$('run').classList.add('held');
   };
   $('run').onlostpointercapture=()=>{running=false;$('run').classList.remove('held');};
+  for(const [id,code] of [['rexDive','KeyZ'],['rexRise','Space']]){
+    const button=$(id);
+    button.onpointerdown=e=>{
+      button.setPointerCapture(e.pointerId);swimKeys.add(code);button.classList.add('held');
+    };
+    button.onlostpointercapture=()=>{swimKeys.delete(code);button.classList.remove('held');};
+  }
   function keyboard(e){
     const code=e.code;
     if(e.ctrlKey&&!lateral.includes(code)&&!code.startsWith('Control')&&!code.startsWith('Arrow'))return;
-    if(nav.includes(code)){
+    if(nav.includes(code)||code==='KeyZ'||code==='Space'&&player.actor.swimming){
       e.preventDefault();keys.add(code);
       // A quick tap can start and finish between two rendered frames.
       if(!e.repeat){
@@ -92,9 +102,17 @@ export function rexControls(options,{keys,start,exit}){
     player.update(dt,{
       forward:-y||down('KeyW','ArrowUp')-down('KeyS','ArrowDown'),
       turn:side?0:(!strafe&&x)||horizontal,side,
+      dive:!!down('KeyZ')||swimKeys.has('KeyZ'),
+      rise:!!down('Space')||swimKeys.has('Space'),
       fast:running||!!down('ShiftLeft','ShiftRight')
     });
     taps.clear();
+    if(swimming!==player.actor.swimming){
+      swimming=player.actor.swimming;
+      $('rexDive').hidden=$('rexRise').hidden=!swimming;
+      if(swimming)notify(mobile?'Swimming · ↓ to dive, ↑ to rise':'Swimming · Z to dive, Space to rise, R to roar',2600);
+      else swimKeys.clear();
+    }
     const speed=Math.abs(player.speed)*3.6;
     if($('gait').textContent!==player.pace)$('gait').textContent=player.pace;
     const value=speed.toFixed(1);

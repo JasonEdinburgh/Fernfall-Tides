@@ -122,7 +122,7 @@ export function gait(world,touch=()=>{}){
   let feet,swings,next,beat,time,base,airborne,settle,turn,sway,bob,yaw,roll,lean,moving;
   // A lead foot looking beyond the cliff cannot pull the pelvis down into
   // the ravine. Only the actor decides when ground support is lost.
-  let reference,sideLead,sideBlend;
+  let reference,sideLead,sideBlend,afloat,stroke;
   const ground={
     retreat(p){
       const dx=reference.x-p.x,dz=reference.z-p.z,n=hypot(dx,dz)||1;
@@ -151,17 +151,60 @@ export function gait(world,touch=()=>{}){
     return h;
   }};
   const nearby=p=>world.obstacles.filter(o=>(o.x-p.x)**2+(o.z-p.z)**2<(o.r+2.25)**2);
-  function reset(actor){
+  function plant(actor){
     reference=actor;
     const obs=nearby(actor);
     feet=[-1,1].map(s=>foothold(ground,point(actor,.085+.34*s,s*.46),obs));
     swings=[null,null];next=1;beat=1;airborne=false;settle=0;
-    time=turn=sway=bob=lean=yaw=roll=moving=0;
+    turn=sway=bob=lean=yaw=roll=moving=0;
     sideLead=sideBlend=0;
     base=actor.y;
   }
+  function reset(actor){
+    time=stroke=0;afloat=false;
+    plant(actor);
+  }
+  // Both feet release as the body floats. During the power stroke the
+  // toes point down and sweep backwards. On recovery they fold closer
+  // to the belly. A resting animal still makes small alternating kicks.
   function tick(dt,actor){
     if(!feet)reset(actor);
+    const swim=actor.air||actor.fall?0:actor.swimming?1:actor.swim||0;
+    if(afloat&&swim<1)plant(actor);
+    afloat=swim===1;
+    const dry=afloat?null:walk(dt,actor);
+    if(!swim)return dry;
+    if(afloat)time+=dt;
+    const {x,z,a,speed,omega,vy}=actor,root={x,z,a};
+    const drive=ease(.03,4.4,speed+abs(vy)*.8+abs(omega)*.6);
+    stroke+=dt*(.40+.55*drive);
+    const beat=stroke*2*PI;
+    const legs=[-1,1].map((sign,i)=>{
+      const kick=sign*sin(beat),reach=sign*cos(beat);
+      const p=point(root,-.46+reach*(.25+.68*drive),sign*(.59+.08*kick));
+      p.y=actor.y+.87-(.12+.23*drive)*kick;
+      p.pitch=-.61-.43*kick;p.roll=.13*sign*reach;
+      p.arc=.64-.28*kick;p.planted=false;
+      if(dry){
+        const q=dry.legs[i];
+        for(const key of ['x','y','z','pitch','roll','arc'])p[key]=mix(q[key],p[key],swim);
+        p.a=lerpAngle(q.a,p.a,swim);
+      }
+      // Avoid scraping a rising bank with the tips of the claws.
+      const claw=world.floorAt(p.x+.76*cos(p.a),p.z+.76*sin(p.a))-.76*sin(p.pitch);
+      p.y=max(p.y,min(actor.y+1.6,max(claw,world.floorAt(p.x,p.z))+.045));
+      return p;
+    });
+    const blend=(key,value)=>dry?mix(dry[key],value,swim):value;
+    const surface=1-ease(.05,1.3,actor.dive);
+    const wave=sin(beat),power=.42+.58*drive;
+    return {root,legs,paths:[],time,swim,phase:stroke,base:blend('base',actor.y),
+      moving:blend('moving',power),run:blend('run',0),turn:blend('turn',omega*.19),
+      sway:blend('sway',.08*power*wave),bob:blend('bob',.054*sin(2.23*time)+.033*drive*sin(2*beat)),
+      yaw:blend('yaw',.062*power*cos(beat)),roll:blend('roll',.062*power*wave),
+      lean:blend('lean',.073*surface+.17*clamp(-1,1,vy*.44)+.012*sin(2*beat))};
+  }
+  function walk(dt,actor){
     reference=actor;
     const {x,z,a,vx=0,vz=0,omega=0,air=false}=actor,root={x,z,a};
     const speed=hypot(vx,vz),forward=vx*cos(a)+vz*sin(a),across=vz*cos(a)-vx*sin(a);
@@ -356,7 +399,7 @@ export function gait(world,touch=()=>{}){
         if(s.u>=1){
           const p=feet[i]=s.to;
           swings[i]=null;
-          touch({x:p.x,z:p.z,a:p.a,contact:p,side:side(i),force:s.settling?.36:.68+.32*run,surface:world.material(p.x,p.z)});
+          if(!(actor.swim>.2))touch({x:p.x,z:p.z,a:p.a,contact:p,side:side(i),force:s.settling?.36:.68+.32*run,surface:world.material(p.x,p.z)});
         }else{
           const p=trajectory(s,i);
           feet[i]=p;

@@ -252,8 +252,8 @@ function tile(x,z,step,field,features){
   return geometry(pos,norm,triangles,target,parent,a,b,shade);
 }
 
-export function createTerrain(scene,{seed=7321,mobile=false,detail=profile(mobile),vegetation=true,wx}={}){
-  const field=createField(seed),viewer={value:new THREE.Vector2()};
+export function createTerrain(scene,{seed=7321,gentleRivers=false,mobile=false,detail=profile(mobile),vegetation=true,wx}={}){
+  const field=createField(seed,gentleRivers),viewer={value:new THREE.Vector2()};
   const group=new THREE.Group(),visible=new Map(),retired=new Map();
   const mat=groundMaterial(viewer,wx),depth=terrainDepth(viewer);
   scene.add(group);group.name='Horizons';

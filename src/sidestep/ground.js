@@ -3,6 +3,9 @@
 const {floor,max,min,abs,sin,cos,PI}=Math;
 export const clamp=(a,b,x)=>max(a,min(b,x));
 export function ease(a,b,x){const t=clamp(0,1,(x-a)/(b-a));return t*t*(3-2*t)}
+// Vertical distance from the floating waterline to the virtual foot plane.
+// The rig places the centre of the pelvis 3.12 m above that plane.
+export const draft=3.05;
 
 export function walkingGround(terrain,hydro){
   const n=64*64,xx=new Float64Array(n),zz=new Float64Array(n),h=new Float64Array(n);
@@ -38,18 +41,14 @@ export function walkingGround(terrain,hydro){
     return u>v?a*(1-u)+b*v+sample(i+1,j)*(u-v):
                a*(1-v)+b*u+sample(i,j+1)*(v-u);
   }
-  function depth(x,z,y=floorAt(x,z)){
+  function waterAt(x,z,y=floorAt(x,z)){
     // Ask about the opening containing the toes. A reservoir beneath a
     // bridge should neither block the bridge nor turn its prints to spray.
-    const water=hydro?.waterAt(x,y+.17,z);
-    return water?max(0,water.level-y):0;
+    return hydro?.waterAt(x,y+.17,z)??null;
   }
-  function tooDeep(x,z,prevX,prevZ){
-    const next=depth(x,z);
-    if(next<=.48)return false;
-    // Rising water can catch a stationary animal. Let it retreat uphill.
-    const current=depth(prevX,prevZ);
-    return current<=.48||next>current+.005;
+  function depth(x,z,y=floorAt(x,z)){
+    const water=waterAt(x,z,y);
+    return water?max(0,water.level-y):0;
   }
   function material(x,z){
     const y=floorAt(x,z);
@@ -60,13 +59,16 @@ export function walkingGround(terrain,hydro){
   }
   function startAt(x,z,a){
     follow(Infinity);
-    // Use the surface below the explorer, or nearby ground if they were
-    // swimming or hovering over a cliff. Reject a drop beneath either foot.
-    function clear(x,z){
+    // At sea, check the surface we float on rather than cliffs far below.
+    function support(x,z){
       const y=floorAt(x,z);
-      if(!Number.isFinite(y)||depth(x,z,y)>.48)return false;
+      return y+max(0,depth(x,z,y)-draft);
+    }
+    function clear(x,z){
+      const y=support(x,z);
+      if(!Number.isFinite(y))return false;
       for(let k=0;k<8;k++){
-        if(abs(floorAt(x+cos(k*PI/4),z+sin(k*PI/4))-y)>1.05)return false;
+        if(abs(support(x+cos(k*PI/4),z+sin(k*PI/4))-y)>1.05)return false;
       }
       return true;
     }
@@ -80,5 +82,5 @@ export function walkingGround(terrain,hydro){
     }
     return null;
   }
-  return {floorAt,tooDeep,depth,material,startAt,invalidate,follow,obstacles:[]};
+  return {floorAt,waterAt,depth,material,startAt,invalidate,follow,obstacles:[]};
 }

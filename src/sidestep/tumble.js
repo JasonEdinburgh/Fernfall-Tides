@@ -52,7 +52,6 @@ export function falling(world,a,event,mass=1){
     const f=a.fall;
     f.age+=dt;
     if(f.hit>=0)f.hit+=dt;
-    const x0=a.x,z0=a.z;
     const clear=(a.x-f.launchX)*f.nx+(a.z-f.launchZ)*f.nz;
     if(f.hit<0 && clear<f.clearance){
       // A sloping lip pushes the hips outward, including when backing off.
@@ -74,9 +73,6 @@ export function falling(world,a,event,mass=1){
         const inward=min(0,nx*a.vx+nz*a.vz);
         a.vx-=nx*inward;a.vz-=nz*inward;
       }
-    }
-    if(world.tooDeep(a.x,a.z,x0,z0)){
-      a.x=x0;a.z=z0;a.vx=a.vz=0;
     }
     a.speed=hypot(a.vx,a.vz);
     for(const key of ['look','drive','bank','slope','brake'])a[key]*=exp(-dt*10);

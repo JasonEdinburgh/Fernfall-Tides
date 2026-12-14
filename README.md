@@ -1,16 +1,26 @@
 # Fernfall Horizons · Tides
 
-**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.8.0/Fernfall-Tides-080-Player.zip)** · [Get the source kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.8.0/Fernfall-Tides-080-Kit.zip) · [Previous release](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.7.1)
+**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.9.0/Fernfall-Tides-090-Player.zip)** · [Get the source kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.9.0/Fernfall-Tides-090-Kit.zip) · [Previous release](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.8.0)
 
 Extract the ZIP and open **Fernfall-Tides.html** in a browser with WebGL 2 and hardware acceleration. The game runs offline. Keep Trails and your previous saves alongside it. No account or installation is required to play.
 
 **Building a game?** The repository contains the source. Run `npm ci` and `npm run build` to create the HTML. Start with `myGame` in [src/island.js](src/island.js) and read the [game hooks](#game-hooks) for water, weather and dinosaur interactions.
 
-## Rampage · 0.8.0
+## New worlds and swimming · 0.9.0
+
+**Take a swim.** Choose **Be T. rex** at the starting overlook. Run straight towards the lagoon. The T. rex slows to wade, then paddles when the water gets deep enough. Hold **Z** to dive or **Space** to rise. Release to hold depth. On a phone use the arrows. Press **C** twice for a view over the snout.
+
+**Try a different world.** Open the gear and choose **New world**. Enter a seed or press **Random** for a map preview. Choose **Gentler** for wider approaches to rivers. Some mountain gorges remain steep. **Play in new tab** leaves your current world open. **Download playable world** keeps the new world as an offline file. Save your progress before closing a tab.
+
+The original is **7321 · Original**. Every seed keeps a familiar starting lagoon. Beyond the island, the seed determines the coastline, mountain ranges, river channels, climate and vegetation. The two T. rex shortcuts use fixed coordinates chosen for 7321. On other seeds, try a destination in the atlas instead.
+
+**Find your way.** The top-right map follows you. North stays up. The yellow arrow points where the explorer or T. rex faces, even when the camera orbits the dinosaur. Use **+** and **−** on the map or keyboard to zoom. Tap the map or press **M** for the full travel atlas, coordinates and seed. Turn off **Show corner map** in Settings for a clear view. On very small phones the map makes room for the sculpting toolbar.
+
+The maps show the terrain, including sculpted ground, with water coloured by sea level. They do not track the moving surface of poured water. To keep a favourite world, choose **Save a playable copy**. Its filename includes the seed and marks gentler rivers when selected. The seed and riverbank setting recreate the starting terrain in this version. The saved copy also contains your buildings and water levels.
 
 **Try a hill climb.** Pick **Charge through the meadow**, press **B**, then choose **Raise**. Leave Radius at 12 m and Step at 1 m. Click the same spot three times. Press **V** and walk up the hill. For a shallower slope, use a larger brush or smaller steps.
 
-**For a clearer run**, open the gear and try **Tree density** at **25%**. The slider thins the forest all the way to the horizon. Set it to **0%** for open terrain or **100%** to bring every tree back in its original spot. Grass, shrubs and rocks have separate controls. Switching graphics presets keeps your choice until you close or reload the page.
+**For a clearer run**, open the gear and try **Tree density** at **5%**. The slider thins the forest all the way to the horizon. Set it to **0%** for open terrain or **100%** to bring every tree back in its original spot. Grass, shrubs and rocks have separate controls. Switching graphics presets keeps your choice until you close or reload the page.
 
 Press **V** or choose **Be T. rex** on the ground or while flying. You start on the surface at your location, or on nearby suitable land. Press **V** again to explore on foot. **B** takes you straight from the animal to a flying view with the sculpting tools open. Make a course, point the camera along it, then press **V** to run it. The original beach T. rex still walks its route.
 
@@ -21,7 +31,8 @@ Press **V** or choose **Be T. rex** on the ground or while flying. You start on 
 | Walk, turn, brake and reverse | W, A, D and S, or the arrow keys |
 | Charge | Shift + W. Allow room to slow down. |
 | Sidestep at walking pace | Q and E, or Ctrl + left or right arrow |
-| Roar | R or Space. Turn on the speaker for sound. |
+| Roar | R at any time, or Space on land. Turn on the speaker for sound. |
+| Dive and surface | Z and Space while swimming |
 | Look, zoom and centre | Drag, scroll and double-click |
 | Change view | C cycles chase, side, snout and overhead |
 | Slow motion and footwork | L for half speed, F for the skeleton and foot placement |
@@ -29,7 +40,7 @@ Press **V** or choose **Be T. rex** on the ground or while flying. You start on 
 
 On touch screens, push the stick forward and hold **Run** with the other hand. Tap **Sidestep** to switch between turning and stepping sideways. Swipe to orbit and pinch to zoom. The gear also has the scale colours, slow motion and footwork controls. The map returns you to Explorer when you choose a destination. Press **T** or tap the clock for sunsets and storms in either mode.
 
-The T. rex can step up low ledges, climb slopes and wade in shallow water. Switch to Explorer to swim. Steep walls and deep water stop a run. As in Explorer, trees, scenery and other animals allow passage. The skeleton and tail react to the ground. Very narrow tunnels and overhangs are approximate.
+The T. rex can step up low ledges, climb slopes, wade in shallow water and swim across deep channels. Steep walls can stop a run. Press **X** to restart or **V**, then **F** and **Space** to fly out. As in Explorer, trees, scenery and other animals allow passage. The skeleton and tail react to the ground. Very narrow tunnels and overhangs are approximate.
 
 ## Build a course and fill a pool
 
@@ -164,7 +175,7 @@ Landscape gives the widest view. Use the left stick to move and swipe anywhere o
 
 > Help me add a treasure hunt to Fernfall Horizons. Change only myGame. Put three floating golden eggs along the beach near the starting lagoon. Pick them up when I get close, show the count using notify and tell me when I have them all. Use the THREE, scene, camera and terrain objects already passed to the function. Return the complete island.js file.
 
-- Try changing the title or flightSpeed. To start a new world, change seed from 7321 to another integer in a clean copy. This changes the surrounding geography, planting and atlas lookouts. A seed is a number that lets the game recreate the same world each time.
+- Try changing the title or flightSpeed. In a clean copy, set seed to a whole number and gentleRivers to true or false. Keep both values unchanged when replaying a saved world. The atlas searches for matching lookouts on other seeds.
 - The example in myGame adds a bobbing ball. Use `camera.position` to find the player. Add meshes to `scene`. Return a function to animate them. It receives game time and frame duration in seconds.
 - Coordinates are in metres. X points right from the desktop start, Y points up and the opening view faces negative Z. Sea level is 0. Start is at X 0, Z 43. The waterfall is near X −19, Z −23. The rock arch is at X 17, Z −30.
 - `terrain.height(x,z)` gives the highest ground. `terrain.ground(x,z,ceiling)` searches down from inside a cave. `terrain.density(x,y,z)` is positive inside solid ground. `terrain.sample(x,z)` describes the original height and climate before brush strokes.
@@ -198,6 +209,8 @@ See [Checks.md](Checks.md) for tests and a repeatable flight, [Forest-notes.md](
 | src/hydro.js and src/flow.js | Regions, water level queries, snapshots and moving water |
 | src/flow-mesh.js | Local water surfaces and currents |
 | src/reef.js | Fish and seabed plants |
+| src/world-picker.js | New world preview, seed, riverbanks and offline exports |
+| src/minimap.js | Corner map and local zoom |
 | src/rex/ | Rex model, skeleton, route, blink and voice |
 | src/sidestep/ and src/rex-controls.js | Player T. rex, gait, falls, cameras and controls |
 | src/brush-panel.js, src/earthworks.js, src/picking.js and src/area-preview.js | Sculpting tools, shapes and previews |

@@ -6,6 +6,8 @@ The generated Fernfall-Tides.html is a local preview. It is a complete offline g
 
 ## Water and wildlife
 
+On 14 December 2026 in the Fernfall engine chat, Jason chose “Let the T. rex swim as well as wade” and “Offer gentler rivers when creating a fresh world and leave current worlds alone.” The original terrain stays the default. Keep the seed and gentleRivers setting together in the game and its playable copies. A fresh world starts without the previous world's edits or water levels. Preserve the matching generator in the atlas, vegetation, mesh and water calculations. Run `npm run test:world`, `npm run test:map` and `npm run test:play` for these changes.
+
 Rampage 0.7.0 combines the controllable Rex Sidestep animal with Tides and First Crossing 0.2.1's land tools at Jason's request in the engine chat on 14 December 2026. Pour uses the same water levels Jason approved for playable copies. A pour transfers water into the simulation. The land undo stack tracks sculpting only.
 
 - Use `src/rex-controls.js` for the switch between controllers and `src/sidestep/player.js` for the player animation. The independent beach animal lives in `src/rex`. Camera depth and field of view must return to the correct controller after a test flight.

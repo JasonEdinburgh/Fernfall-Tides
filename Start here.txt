@@ -1,11 +1,14 @@
-Fernfall Horizons · Tides 0.8.0 · Rampage
+Fernfall Horizons · Tides 0.9.0
 
 Open Fernfall-Tides.html in a browser with hardware acceleration. On a PC,
 that single file is all you need. Keep your older saved worlds too.
 
 Choose Be T. rex or press V. Press V again to explore on foot.
 
-For a clearer run, open the gear and slide Tree density to 25%.
+The corner map follows you. Use + or − to zoom. Tap the map or press M
+to see your seed and travel. Turn off Show corner map in Settings to hide it.
+
+For a clearer run, open the gear and slide Tree density to 5%.
 Choose 0% for open land or 100% to bring back the full forest.
 The slider keeps its setting until you reload or close the game.
 
@@ -14,14 +17,24 @@ Two fun starts
   and watch the dinosaur tumble and get back up. X tries again.
   Choose Charge through the meadow for a long run. Hold Shift + W.
 
+New worlds
+  Gear → New world → Random. Try Gentler for easier river crossings.
+  Play in new tab keeps your current world open. Download playable world
+  gives you a fresh offline copy, without old buildings or water edits.
+  Seed 7321 with Original riverbanks brings back the starting terrain.
+  To keep your own changes, use Save a playable copy before closing.
+
 As the T. rex
   W goes forward. A and D steer. S brakes and backs up.
-  Q and E sidestep at walking speed. R or Space roars. C changes view.
+  Q and E sidestep at walking speed. R roars. C changes view.
   Turn on the speaker for sound. Drag to look, scroll to zoom.
   L slows the action. F shows the skeleton. B opens Sculpt in flight.
   On touch screens, hold Run while pushing the stick forward. Tap
   Sidestep to switch the stick between turning and sideways steps.
-  The dinosaur can wade. Choose Explore to swim.
+  Run towards the lagoon to wade, then swim. Hold Z to dive and Space
+  to rise. Release to hold depth. On touch screens use the arrows.
+  Stuck in a canyon? Press V to explore, F to fly, then hold Space to rise.
+  Press V over open land to run again. X restarts a T. rex run.
 
 Make a course
   Try Raise. Tap the same spot a few times to grow a hill. Lower digs

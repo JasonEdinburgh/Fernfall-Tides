@@ -9,6 +9,8 @@ import {adjustDepth} from './depth.js';
 import {createFlight} from './flight.js';
 import {profile,frameCounter} from './quality.js';
 import {createAtlas} from './atlas.js';
+import {createMinimap} from './minimap.js';
+import {createWorldPicker} from './world-picker.js';
 import {makeLens} from './lens.js';
 import * as T from 'three';
 import {createTerrain} from './surface.js';
@@ -69,7 +71,7 @@ function start(){
   const draw=makeLens(renderer,camera,mobile);
   const wx=createWeather(camera);
   const lighting=daylight(scene,renderer,mobile,detail,wx);
-  const options={seed:island.seed,mobile,detail,wx,vegetation:island.vegetation};
+  const options={seed:island.seed,gentleRivers:!!island.gentleRivers,mobile,detail,wx,vegetation:island.vegetation};
   const terrain=createTerrain(scene,options);
   const log=[],hydro=createHydro(terrain);
   options.hydro=hydro;
@@ -123,6 +125,7 @@ function start(){
     if(rider.active)explore(false);
     const start=route==='cliff'?[58,-20,-Math.PI]:route==='meadow'?[-917,381,Math.PI]:[pos.x,pos.z,yaw];
     if(!rider.enter(...start))return;
+    swimming=false;
     flight=edit=workshop=swimming=grounded=false;
     mode();moving();renderer.shadowMap.needsUpdate=true;
     if(route==='cliff'){
@@ -484,6 +487,7 @@ function start(){
     release();velocityReset();atlas.showModal();
   }
   $('openAtlas').onclick=chart;
+  const minimap=createMinimap(terrain,chart);
   $('last').onclick=()=>{
     if(!log.length)return;
     const [x,y,z]=log.at(-1);
@@ -505,24 +509,26 @@ function start(){
   };
   $('menu').onclick=$('close').onclick=$('resume').onclick=settings;
   $('home').onclick=()=>{menu.close();reset();};
+  const worlds=createWorldPicker(pristine,island);
   $('save').onclick=()=>{
-    const file=pristine.replace(/waterLevels:\s*[^\n]*/,()=> 'waterLevels: '+JSON.stringify(hydro.snapshot())+',')
-      .replace(/edits:\s*\[[^\n]*/,()=> 'edits: '+JSON.stringify(log));
-    const link=document.createElement('a');
-    link.href=URL.createObjectURL(new Blob([file],{type:'text/html;charset=utf-8'}));
-    link.download=island.title+' - Tides - My World.html';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    worlds.save(log,hydro.snapshot());
     menu.close();notify('Playable copy created');
   };
   // A second finger can select tools while the first is still moving.
   // Some browsers omit the synthetic click following a multi-touch drag.
-  if(mobile)for(const button of document.querySelectorAll('#tips button,#options button,#brush button,#waterTools button,#roar,#rexBar button,#strafe')){
+  // Open the atlas on the native click. Opening it on pointerup would
+  // send that click through to a destination underneath the finger.
+  if(mobile)for(const button of document.querySelectorAll('#tips button,#options button,#minimap button,#brush button,#waterTools button,#roar,#rexBar button,#strafe')){
+    const opensAtlas=button.id==='openAtlas'||button.id==='mapFace';
     let press;
     button.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')press=e.pointerId;});
     button.addEventListener('pointerup',e=>{
       if(e.pointerType!=='touch'||press!==e.pointerId)return;
       press=null;
+      if(opensAtlas&&e.isPrimary)return;
       if(button.contains(document.elementFromPoint(e.clientX,e.clientY)))button.click();
     });
+    if(opensAtlas)continue;
     button.addEventListener('click',e=>{
       if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents&&e.isTrusted){
         e.stopImmediatePropagation();e.preventDefault();
@@ -531,12 +537,14 @@ function start(){
   }
   function jump(){if(grounded&&!flight&&!swimming){vertical=7.4;grounded=false;}}
   addEventListener('keydown',e=>{
+    if($('worldPicker').open)return;
     if(e.code==='F3'){e.preventDefault();if(!e.repeat)fps.toggle();return;}
     if(testFlight.running)return;
     if(e.code==='KeyM'&&!e.repeat){chart();return;}
     if(menu.open||atlas.open)return;
     if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();if(!e.repeat)undo();return;}
     if(e.altKey||e.metaKey)return;
+    if(!e.ctrlKey&&!e.repeat&&minimap.key(e))return;
     if(e.code==='KeyV'&&!e.ctrlKey){
       if(!e.repeat&&island.dinosaurs){if(rider.active)explore(false);else playRex();}
       return;
@@ -631,6 +639,8 @@ function start(){
         time+=dt;hydro.advance(dt,now);pour.update(dt);
         if(rider.active)rider.update(dt,stickX,stickY);
         else walk(dt);
+        const rexBody=rider.active?rider.player.actor:null;
+        minimap.update(rexBody||pos,rexBody?rexBody.a+Math.PI/2:-yaw);
       }
       const renderTime=time+(testing?$('flightProgress').value:0);
       // Keep sky updates and rain at the regular rate for a representative flight.

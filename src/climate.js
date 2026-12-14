@@ -14,7 +14,7 @@ function hash(q) {
   return (q^(q>>>16))/2147483648;
 }
 
-export function createClimate(seed=7321) {
+export function createClimate(seed=7321,gentleRivers=false) {
   // Distinct rotations at adjacent scales break the grid's cardinal axes.
   const key=imul((seed|0)+37,0x27d4eb2d);
   function noise(x,z,channel) {
@@ -67,8 +67,19 @@ export function createClimate(seed=7321) {
     const rough=noise((.6*x-.8*z)/1.9,(.8*x+.6*z)/1.9,16);
     const rolling=3.7*spur+1.5*split+.66*small+.23*chip+.067*rough;
     const hills=land*(rolling+(.46+.44*valley)*uplift*lerp(mountain,mesa,arid));
-    const incision=ease(.16,.015,drainage)*ease(.96,.43,uplift);
-    let h=lerp(base+hills,min(-2.2,base-1),incision);
+    const bed=min(-2.2,base-1),channel=ease(.96,.43,uplift);
+    let h=lerp(base+hills,bed,ease(.16,.015,drainage)*channel);
+    if(gentleRivers&&r2>132*132){
+      // The same winding centreline and bed, with more room to climb out.
+      // Round the bottom, then let the bank steepen gradually inland. A
+      // tall plateau needs a wider cut than a low meadow to reach the river.
+      const d=sqrt(drainage*drainage+.0001)-.01;
+      const bank=bed+42*d+54*d*d;
+      const valleyFloor=lerp(base+hills,min(base+hills,bank),channel*ease(.50,.26,drainage));
+      // Leave the entire starting island (including wetland planting)
+      // untouched, blending in over the channel to the outer coast.
+      h=r2>=218*218?valleyFloor:lerp(h,valleyFloor,ease(132*132,218*218,r2));
+    }
     const shallow=ease(-4,1,h)*ease(26,3,h);
     const swamp=shallow*ease(.55,.79,rain)*ease(.34,.58,heat);
     h=lerp(h,.31+fold*.89+split*.44+small*.41+chip*.23+.08*rough,swamp);

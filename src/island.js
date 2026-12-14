@@ -3,6 +3,7 @@ const island = {
   title: "Fernfall",
   subtitle: "Horizons",
   seed: 7321,                 // changes the details of the surrounding world
+  gentleRivers: false,        // use wider, gentler banks on new landscapes
   start: [0,43],              // x and z in metres
   walkSpeed: 4.8,             // metres per second
   flightSpeed: 22,

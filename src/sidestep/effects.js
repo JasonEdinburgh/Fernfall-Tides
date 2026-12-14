@@ -35,7 +35,8 @@ function cloudMaterial(){
       varying vec2 offset;
       void main(){
         float fade=1.-smoothstep(.0,1.,dot(offset,offset));
-        gl_FragColor=vec4(mix(vec3(.91,.635,.32),tint,.42),mist*fade*fade);
+        vec3 color=tint.b>tint.r?tint:mix(vec3(.91,.635,.32),tint,.42);
+        gl_FragColor=vec4(color,mist*fade*fade);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -44,9 +45,8 @@ function cloudMaterial(){
 export function effects(scene,world,audio){
   const {footstep,impact}=soundEffects(audio);
   const prints=trail(scene),pose=new T.Object3D();
-  let slideTime=0;
-  // Bounded pools keep the number of particle draw calls at two, even
-  // when landing, sliding and hitting an obstacle happen on the same frame.
+  let slideTime=0,wakeTime=0;
+  // Bounded pools batch each effect into a single draw call.
   function pool(name,capacity,shape,mat){
     const mesh=new T.InstancedMesh(shape,mat,capacity);
     mesh.setColorAt(0,new T.Color());
@@ -56,9 +56,9 @@ export function effects(scene,world,audio){
     scene.add(mesh);
     const slots=Array.from({length:capacity},()=>({life:0,c:new T.Color()}));
     let cursor=0;
-    function add(x,y,z,vx,vy,vz,r,life,tint){
+    function add(x,y,z,vx,vy,vz,r,life,tint,angle=tau*random()){
       const p=slots[cursor++%capacity];
-      Object.assign(p,{x,y,z,vx,vy,vz,r,life,span:life,angle:tau*random()});
+      Object.assign(p,{x,y,z,vx,vy,vz,r,life,span:life,angle});
       p.c.setHex(tint).multiplyScalar(.82+.27*random());
     }
     return {mesh,slots,add};
@@ -68,10 +68,53 @@ export function effects(scene,world,audio){
   alpha.setUsage(T.DynamicDrawUsage);
   dust.mesh.geometry.setAttribute('density',alpha);
   const chips=pool('Grit',96,new T.TetrahedronGeometry(1),new T.MeshLambertMaterial());
-  const batches=[dust,chips];
+  // A pair of broken, expanding crests spreads out from the shoulders.
+  // Draw only the upper face to keep foam out of underwater views.
+  const wake=pool('Bow wave',48,new T.PlaneGeometry(2,2).rotateX(-PI/2),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute float density;
+      varying float strength;
+      varying vec2 offset;
+      void main(){
+        strength=density;
+        offset=position.xz;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying float strength;
+      varying vec2 offset;
+      void main(){
+        float ripple=sin(offset.x*28.)*sin(offset.y*34.);
+        float d=length(offset)+.033*ripple;
+        float foam=(1.-smoothstep(.0,.21,abs(d-.74)))*(.74+.26*ripple);
+        gl_FragColor=vec4(.74,.97,1.,strength*foam);
+        #include <colorspace_fragment>
+      }`
+  }));
+  const strength=new T.InstancedBufferAttribute(new Float32Array(wake.slots.length),1);
+  strength.setUsage(T.DynamicDrawUsage);
+  wake.mesh.geometry.setAttribute('density',strength);
+  wake.mesh.renderOrder=3;
+  const batches=[dust,chips,wake];
+
+  function paddle(dt,a){
+    wakeTime-=dt;
+    if(wakeTime>0||a.waterY===null||a.air||a.dive>1||a.depth<1.6||a.speed<.18)return;
+    wakeTime=.075;
+    const c=cos(a.a),s=sin(a.a),speed=min(1,a.speed/4),k=(1-a.dive)*speed;
+    for(const side of [-1,1]){
+      const x=a.x+1.32*c-.68*s*side,z=a.z+1.32*s+.68*c*side;
+      const dx=-s*side,dz=c*side;
+      wake.add(x,a.waterY,z,dx*1.14,0,dz*1.14,.36+.67*k,1.42,0xffffff,a.a-.54*side);
+      if(k>.3)chips.add(x,a.waterY+.025,z,dx*1.5,.7+1.3*k*random(),dz*1.5,.035,.28,tones.water[0]);
+    }
+  }
 
   function scatter(x,z,vx,vz,k,surface,slide=false,pace=0){
-    const y=world.floorAt(x,z),pal=tones[surface]||tones.sand;
+    const wet=surface==='water';
+    const y=(wet?world.waterAt(x,z)?.level:null)??world.floorAt(x,z),pal=tones[surface]||tones.sand;
+    if(wet)wake.add(x,y,z,0,0,0,.49+.62*k,1,0xffffff);
     const loose=pace*(surface==='sand'?1:surface==='grass'?.52:.18);
     const count=Math.ceil(k*(slide?3:surface==='rock'?4:7))+Math.round(3*loose);
     for(let i=0;i<count;i++){
@@ -95,9 +138,18 @@ export function effects(scene,world,audio){
     const a=p.a??e.a??0,push=k*(1+4.8*pace);
     scatter(p.x+.21*cos(a),p.z+.21*sin(a),cos(a)*push,sin(a)*push,k,surface,false,pace);
   }
-  function event({type,x,z,vx=0,vz=0,strength}){
+  function event({type,x,y,z,vx=0,vz=0,strength}){
     const k=power(strength);
     impact(type,k);
+    if(type==='splash'){
+      wake.add(x,y,z,0,0,0,2.4,1.6,0xffffff);
+      for(let i=0;i<42;i++){
+        const a=tau*i/42,u=cos(a),v=sin(a),speed=1.8+2.7*k*random();
+        chips.add(x+.94*u,y+.1,z+.94*v,u*speed,2+5*k*random(),v*speed,
+          .036+.049*random(),.52+.47*random(),tones.water[i%3]);
+        dust.add(x+u,y+.1,z+v,u,1.8*k,v,.22+.29*random(),.34+.42*random(),tones.water[0]);
+      }
+    }
     if(type==='slide'){
       if(slideTime>0)return;
       slideTime=.065;
@@ -120,7 +172,8 @@ export function effects(scene,world,audio){
     }
   }
 
-  function update(dt){
+  function update(dt,actor){
+    paddle(dt,actor);
     prints.update(dt);slideTime-=dt;
     const drag=exp(-2.1*dt);
     for(const batch of batches){
@@ -136,6 +189,14 @@ export function effects(scene,world,audio){
           pose.scale.set(r,.78*r,r);
           alpha.setX(n,.35*v*v);
           p.vx*=drag;p.vz*=drag;
+        }else if(batch===wake){
+          const water=world.waterAt(p.x,p.z,p.y-.07);
+          if(!water||Math.abs(water.level-p.y)>.45){p.life=0;continue}
+          p.y=water.level+.024;
+          const r=p.r*(.5+1.67*t);
+          pose.rotation.set(0,-p.angle,0);
+          pose.scale.set(r,1,(p.vx||p.vz) ? .46*r : r);
+          strength.setX(n,.48*(1-t)**2);
         }else{
           p.vy-=11.4*dt;
           if(p.y<world.floorAt(p.x,p.z)){p.life=0;continue}
@@ -150,11 +211,12 @@ export function effects(scene,world,audio){
       if(n){
         mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
         if(batch===dust)alpha.needsUpdate=true;
+        if(batch===wake)strength.needsUpdate=true;
       }
     }
   }
   function clear(){
-    slideTime=0;prints.clear();
+    slideTime=wakeTime=0;prints.clear();
     for(const batch of batches){
       batch.mesh.count=0;
       for(const p of batch.slots)p.life=0;

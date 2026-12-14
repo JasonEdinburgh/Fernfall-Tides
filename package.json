@@ -1,6 +1,6 @@
 {
   "name": "fernfall-tides-preview",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,8 @@
     "test:flight": "node vista-test.mjs && node vista-test.mjs touch",
     "test:play": "node sidestep-test.mjs && node earthworks-test.mjs && node picking-test.mjs && node play-test.mjs && node play-test.mjs touch && npm run test:round",
     "test:round": "node round-test.mjs && node round-play-test.mjs",
+    "test:map": "node minimap-test.mjs",
+    "test:world": "node gentle-test.mjs && node world-test.mjs",
     "test:lighting": "node lighting-test.mjs && node lighting-test.mjs touch",
     "phone": "node phone.mjs --lan"
   },

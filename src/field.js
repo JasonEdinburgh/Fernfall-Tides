@@ -76,8 +76,8 @@ function shape(noise,x,z) {
 
 // One deterministic geological recipe, with a separate layer of brush strokes.
 // A future painted height or climate guide belongs in sample(), before column().
-export function createField(seed) {
-  const climate=createClimate(seed),noise=makeNoise(seed);
+export function createField(seed,gentleRivers=false) {
+  const climate=createClimate(seed,gentleRivers),noise=makeNoise(seed);
   const history=[], buckets=new Map(), B=16;
   const key=(i,j)=>i+','+j;
   const at=(x,z)=>buckets.get(key(floor(x/B),floor(z/B)));
@@ -246,6 +246,6 @@ export function createField(seed) {
     if(!history.length)return false;
     const e=history.pop();index(e,true);return e;
   }
-  return {sample,ground,height:(x,z)=>ground(x,z),density,normal,column,edit,undo,history,buckets,
+  return {gentleRivers,sample,ground,height:(x,z)=>ground(x,z),density,normal,column,edit,undo,history,buckets,
     hasEdits:(x,z)=>!!at(x,z)||arch(x,z)};
 }

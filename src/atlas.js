@@ -35,7 +35,7 @@ function survey(terrain){
 // Use the very same height and vegetation fields the 3D world consumes.
 // The relief light comes from the north-west. Close contour lines indicate
 // steep ground. Cold rock, mangroves and shallow water have separate hues.
-function relief(terrain,w,h,cx,cz,unit){
+export function relief(terrain,w,h,cx,cz,unit){
   const paper=document.createElement('canvas');
   paper.width=w;paper.height=h;
   const g=paper.getContext('2d'),img=g.createImageData(w,h),pixels=img.data;
@@ -83,8 +83,8 @@ const style=`
 #atlas{padding:22px;width:min(940px,94vw);max-width:94vw;background:#102e28f5;overflow:auto}
 #atlas header,#atlas footer{display:flex;align-items:center;gap:14px}
 #atlas header{margin:0 0 17px}
-#atlas h2{flex:1;margin:0;font:italic 700 42px/1 Ferns,serif;letter-spacing:-.04em}
-#atlas output{color:#cae2d6;font-variant-numeric:tabular-nums;font-size:14px}
+#atlas h2{flex:1;margin:0;font:italic 700 42px/1 Ferns,serif;letter-spacing:-.04em;white-space:nowrap}
+#atlas output{color:#cae2d6;font-variant-numeric:tabular-nums;font-size:14px;text-align:right}
 #atlas header .disc{width:37px}
 #atlas .spread{display:grid;grid-template-columns:1fr clamp(210px,25vw,250px);gap:20px;height:clamp(298px,min(56vw,100dvh - 264px),555px)}
 #atlas #nearby{display:flex;gap:7px;margin:0 0 12px}
@@ -115,12 +115,15 @@ const style=`
 @media(max-width:680px) and (orientation:portrait){
 #atlas{padding:14px;border-radius:18px}
 #atlas h2{font-size:31px}#atlas header{gap:9px;margin-bottom:12px}
-#atlas output{font-size:11px}
+#atlas output{font-size:11px;text-wrap:balance}
 #atlas .spread{height:auto;grid-template-columns:100%;grid-template-rows:min(86vw,45dvh) min(252px,max(122px,44dvh - 124px));gap:9px}
 #atlas nav{display:grid;grid-template-columns:repeat(2,1fr);align-content:start;column-gap:4px}
 #atlas nav button{font-size:clamp(12px,3.54vw,15px);gap:6px;min-height:41px;padding:4px 2px}
 #atlas nav button::after{display:none}
 #atlas footer{font-size:12px;gap:8px;margin-top:8px}
+}
+@media(max-width:680px) and (max-height:680px) and (orientation:portrait){
+#atlas .spread{grid-template-rows:min(86vw,43dvh) max(86px,46dvh - 163px)}
 }`;
 
 export function createAtlas({terrain,camera,visit,home,focusSite,hasRex}){
@@ -239,7 +242,8 @@ export function createAtlas({terrain,camera,visit,home,focusSite,hasRex}){
     if(!dialog.open)return;
     cx=camera.position.x;cz=camera.position.z;span=2200;
     root.scrollTop=dialog.scrollTop=0;
-    dialog.querySelector('output').textContent='X '+Math.round(cx)+' · Z '+Math.round(cz);
+    dialog.querySelector('output').textContent='Seed '+terrain.seed+(terrain.gentleRivers?' · Gentler':'')+
+      ' · X '+Math.round(cx)+' · Z '+Math.round(cz);
     buttons[active]?.classList.remove('lit');active=-1;
     refresh();
   }).observe(dialog,{attributes:true,attributeFilter:['open']});

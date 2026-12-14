@@ -11,6 +11,16 @@
 <canvas id="world" aria-label="Explore Fernfall Horizons · Tides. Drag to look, WASD to move, F to fly, E to sculpt, M to travel, V to play as a T. rex."></canvas>
 <div id="shade"></div>
 <div id="fps" aria-label="Frames per second"><b>–</b> FPS</div>
+<nav id="minimap" aria-label="Local map">
+  <button id="mapFace" aria-label="Open the world atlas" title="World atlas (M)">
+    <canvas width="256" height="256" aria-hidden="true"></canvas>
+    <span id="mapNorth">N</span>
+    <svg id="mapArrow" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 27 27 16 22 5 27Z"/></svg>
+    <span id="mapScale"></span>
+  </button>
+  <button id="mapOut" aria-label="Zoom out on local map" title="Zoom out (−)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+  <button id="mapIn" aria-label="Zoom in on local map" title="Zoom in (+)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+</nav>
 <section id="weather" aria-label="Time and weather">
   <button id="skyClock" aria-controls="weatherPanel" aria-expanded="false" title="Time and weather (T)">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>
@@ -42,7 +52,10 @@
   <button id="view" title="Change camera (C)"><kbd>C</kbd>View</button>
   <button id="call" title="Roar (R or Space)"><kbd>R</kbd>Roar</button>
 </nav>
-<div id="rexPad" hidden><button id="run">Run</button><button id="strafe" aria-pressed="false">Sidestep</button></div>
+<div id="rexPad" hidden>
+  <button id="run">Run</button><button id="strafe" aria-pressed="false">Sidestep</button>
+  <button id="rexRise" hidden aria-label="Swim up">↑</button><button id="rexDive" hidden aria-label="Dive">↓</button>
+</div>
 <div id="options">
   <button id="openAtlas" class="disc" title="World atlas (M)" aria-label="World atlas">
     <svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2Z M8 3v15m8-12v15"/></svg>
@@ -86,6 +99,7 @@
       <label>3D cloud lighting<input id="clouds" type="checkbox"></label>
       <label>Sun &amp; moon shadows<input id="shadows" type="checkbox"></label>
       <label><span>Show frame rate <small class="shortcut">F3</small></span><input id="showFps" type="checkbox" checked></label>
+      <label>Show corner map<input id="showMap" type="checkbox" checked></label>
     </section>
     <section class="play" aria-label="Play and test">
       <div id="hardware">
@@ -96,8 +110,9 @@
       <label>Look sensitivity<input id="sensitivity" type="range" min="0.35" max="2" step=".05" value="1"></label>
       <details><summary>How to play</summary>
       <p id="controls">Drag to look around or double-click for mouse capture. Press Esc to release. Press M for the world atlas. Use WASD to move, Shift to hurry and Space to jump. When flying or swimming, Space rises and C dives. Swim into deep water or choose Lagoon reef on the map. Visit Waterworks to dig channels or T. rex beach to try the roar.</p>
+      <p>Use + and − to zoom the corner map. North stays up. The arrow shows which way you face. Tap the map to see the world seed and travel.</p>
       <p>Press V to change between explorer and T. rex. In Sculpt, tap the same spot to raise or lower the land in steps. Flatten matches the centre height. Smooth softens ridges and dips. Choose Rectangle to use two corners, or drag to draw a wall. Pour drops water. Undo changes the land, so water can keep flowing.</p>
-      <p>As a T. rex, steer with A and D, run with Shift + W, brake with S and sidestep with Q and E. Drag to orbit, scroll to zoom, double-click to centre. C changes the view. R roars, B opens Sculpt, L slows time, F shows footwork and X resets your run.</p>
+      <p>As a T. rex, steer with A and D, run with Shift + W, brake with S and sidestep with Q and E. Swim into deep water, then use Z to dive and Space to rise. Drag to orbit, scroll to zoom, double-click to centre. C changes the view. R roars, B opens Sculpt, L slows time, F shows footwork and X resets your run.</p>
       </details>
       <details id="rexSettings"><summary>Play as a T. rex</summary>
         <label>Scales<select id="colour"><option value="0">Amber</option><option value="168">Lagoon</option><option value="-87">Orchid</option></select></label>
@@ -111,11 +126,35 @@
       </details>
       <button id="last" hidden>Fly to last edit</button>
       <button id="home">Return to the overlook</button>
+      <button id="newWorld">New world <span id="currentSeed"></span></button>
       <button id="save">Save a playable copy</button>
       <p class="saveHint">Save before closing to keep the land and water levels. Graphics start on Automatic each time.</p>
     </section>
   </div>
   <button id="resume">Back to the world</button>
+</dialog>
+<dialog id="worldPicker" aria-labelledby="worldTitle">
+  <button class="disc" aria-label="Close world picker" id="worldClose">×</button>
+  <h2 id="worldTitle">New world</h2>
+  <div class="worldLayout">
+    <figure>
+      <div id="worldMap"></div>
+      <figcaption>Home lagoon at centre · 2.2 km across</figcaption>
+    </figure>
+    <section>
+      <label for="seedInput">World seed</label>
+      <div class="seedRow">
+        <input id="seedInput" inputmode="numeric" autocomplete="off" spellcheck="false">
+        <button id="randomSeed">Random</button>
+      </div>
+      <p id="seedError" hidden role="alert">Enter a whole number between −2147483648 and 4294967295.</p>
+      <label for="riverBanks">Riverbanks</label>
+      <select id="riverBanks"><option value="original">Original</option><option value="gentle">Gentler</option></select>
+      <p>Start with fresh terrain and water. Your current world stays open here.</p>
+      <a id="openWorld" target="_blank" rel="noopener">Play in new tab ↗</a>
+      <a id="downloadWorld">Download playable world</a>
+    </section>
+  </div>
 </dialog>
 <dialog id="trial" aria-label="Pine valley test flight">
   <div><span id="trialText">Preparing flight…</span><button id="stopFlight">Cancel</button></div>

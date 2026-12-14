@@ -609,7 +609,7 @@ function areaSeed(seed,x,z){
   return a^(a>>>16);
 }
 
-export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quality=profile(mobile),wx}={}) {
+export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gentleRivers,mobile=false,detail:quality=profile(mobile),wx}={}) {
   const group=new THREE.Group(), clock={value:0}, view={value:new THREE.Vector3()};
   const focus={rexHip:{value:new THREE.Vector4()},rexHead:{value:new THREE.Vector4()},rexTail:{value:new THREE.Vector4()}};
   let rex=null,heading=0;
@@ -676,7 +676,7 @@ export function createFlora(scene, terrain, {seed=7321,mobile=false,detail:quali
   const SIDE=32, HALF=SIDE*.5;
   // The natural arch can have two floors above the same (x,z). Its original
   // roof determines species placement even when the edited roof moves.
-  const natural=createField(seed);
+  const natural=createField(seed,gentleRivers);
   function ground(x,z,h){
     if((abs(x-17)<23&&abs(z+30)<12)||terrain.hasEdits?.(x,z))return terrain.height(x,z);
     return h;

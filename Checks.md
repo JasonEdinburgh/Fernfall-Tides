@@ -1,4 +1,13 @@
-# Fernfall Horizons · Tides 0.8.0
+# Fernfall Horizons · Tides 0.9.0
+
+## New worlds and T. rex swimming
+
+- `npm run test:world` compares original and gentler riverbanks, crosses a river in both directions and checks water after digging. It also opens a new world, reopens saved copies and tests diving and surfacing with keyboard and emulated touch controls.
+- `npm run test:play` includes the T. rex wading through a natural channel, swimming under the stone arch, diving in the lagoon and floating in poured water. The dry land tests still cover charging, stepping sideways, falling and standing up.
+
+## Corner map
+
+`npm run test:map` checks the zoom buttons, keyboard controls, atlas travel, seed display, camera changes, T. rex movement, visibility setting and test flight in Chromium with desktop and emulated touch controls. Compare the map with the full atlas after moving, sculpting and undoing. A physical phone remains untested.
 
 ## Round brushes and weather
 

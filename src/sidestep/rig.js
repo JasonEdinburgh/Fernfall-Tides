@@ -190,8 +190,9 @@ export function rig(world,mobile=false){
     // through the hip solve; the planted ankle is still a world-space target.
     const roll=state.roll+actor.bank;
     const yaw=state.yaw+.013*sin(time*1.6)-actor.look*.15;
-    const pitch=state.lean+.047*roar+.009*breath+actor.slope*.48
-        -.064*actor.drive-.12*brace+.075*actor.brake-.09*actor.land;
+    const swim=state.swim||0,surface=swim*(1-ease(.05,1.3,actor.dive||0));
+    const pitch=state.lean+.047*roar+.009*breath+
+        (1-swim)*(actor.slope*.48-.064*actor.drive-.12*brace+.075*actor.brake-.09*actor.land);
     const crouch=.14*actor.brake+.245*actor.land+.17*brace+.12*abs(actor.bank);
     body.position.set(.007*breath,3.126+state.bob+.013*breath-crouch,state.sway+actor.bank*.46);
     body.rotation.set(roll,yaw,pitch,'YXZ');
@@ -200,14 +201,14 @@ export function rig(world,mobile=false){
       const ripple=2.21*time-.53*i, wave=state.phase*2*PI-.57*i;
       tail[i].rotation.set(0,
         .023*sin(ripple)+.012*cos(time*.91-.6*i)+.179*state.turn
-        +.021*moving*sin(wave)-(i?0:.54*yaw),
+        +(.021+.057*swim)*moving*sin(wave)-(i?0:.54*yaw),
         .006*cos(ripple+.2)+.005*sin(time*.95-.55*i)+run*.008*cos(2*wave)
         -(i?0:.63*pitch+.075*actor.air),'YXZ');
     }
     neck.rotation.set(-.31*roll,-.56*yaw+.045*sin(1.63*time)-.47*actor.look,
-      .19*roar+.016*breath+.053*run-.062*brace,'YXZ');
+      .19*roar+.016*breath+.053*run-.062*brace+.17*surface,'YXZ');
     head.rotation.set(-.55*roll,-.35*yaw+.052*sin(1.63*time-.53)-.47*actor.look,
-      .11*roar+.016*sin(1.75*time)-.68*pitch-.029*run,'YXZ');
+      .11*roar+.016*sin(1.75*time)-(.68-.36*swim)*pitch-.029*run-.16*surface,'YXZ');
     jaw.rotation.z=-.48*roar-.034-.022*sin(1.79*time+.38)-run*(.07+.035*sin(6.7*time));
     if(actor.fall)flop(actor.fall,base);
     skin.updateMatrixWorld(true);

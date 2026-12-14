@@ -4,7 +4,7 @@ import {moveLids} from '../rex/animal.js';
 import {arena} from './arena.js';
 import {gait} from './motion.js';
 import {effects} from './effects.js';
-import {walkingGround,clamp} from './ground.js';
+import {walkingGround,clamp,ease} from './ground.js';
 import {inspector} from './footwork.js';
 import {voice,playRoar} from '../rex/sound.js';
 
@@ -61,7 +61,7 @@ export function createPlayer({scene,camera,terrain,hydro,mobile=false,notify=()=
     world.invalidate();
     const start=world.startAt(x,z,-PI/2-yaw);
     if(!start){
-      notify('Find a stretch of dry ground for the T. rex');
+      notify('Find more room for the T. rex');
       return false;
     }
     home=start;dirty=false;
@@ -150,26 +150,44 @@ export function createPlayer({scene,camera,terrain,hydro,mobile=false,notify=()=
       // follows a fraction later, without steering the animal or its gaze.
       const offset=actor.side&&!inspect&&!f&&mode===0?cos(a)*actor.vz-sin(a)*actor.vx:0;
       sideLag=lerp(sideLag,offset*.58,1-Math.exp(-dt*3.1));
-      const centre=v(x+cos(a)*anchor+sin(a)*sideLag,base+(inspect?1.59:2.26),z+sin(a)*anchor-cos(a)*sideLag);
-      const delta=inspect?9.35+fallWeight*3:mode===3?21.8:12.67+back*1.56+fallWeight*2.35;
+      const swim=state.swim||0;
+      const centre=v(x+cos(a)*anchor+sin(a)*sideLag,base+(inspect?1.59:2.26+.73*swim),z+sin(a)*anchor-cos(a)*sideLag);
+      const submerged=swim*ease(.08,1.28,actor.dive||0);
+      const delta=inspect?9.35+fallWeight*3:mode===3?lerp(21.8,14,submerged):12.67+back*1.56+fallWeight*2.35;
       const portrait=max(1,(inspect?.91:1.46)/camera.aspect);
       const framing=lerp(1,portrait,min(1,side*1.19+.19));
       const target=delta*framing/zoom;
       distance=(!distance||dt===0)?target:lerp(distance,target,k);
-      const bank=tilt+(mode===1?.123:0)*fallWeight;
+      // Centre the surface swimmer in the frame. Lower the following
+      // camera with a dive so the waterline doesn't hide the animal.
+      // Overhead uses most of the available depth for a steeper angle.
+      let bank=tilt+(mode===1?.123:0)*fallWeight;
+      if(submerged){
+        const low=Math.atan2((mode===3&&!inspect?.76:.31)*actor.dive,distance);
+        bank=lerp(bank,min(bank,low),submerged);
+      }
       const axis=v(-sin(angle)*cos(bank),sin(bank),cos(angle)*cos(bank));
       camera.position.copy(centre).addScaledVector(axis,distance);
-      // Pull the line of sight above the cliff crest while landing.
+      // Pull in along the boom instead of surfacing at a distant bank.
+      // Keep the normal cliff clearance when there is very little room.
       let h=camera.position.y;
       for(let j=2;j<=14;j++){
         const d=j/14,point=centre.clone().lerp(camera.position,d);
-        h=max(h,centre.y+(world.floorAt(point.x,point.z)+.68-centre.y)/d);
+        const floor=world.floorAt(point.x,point.z)+.68;
+        if(submerged>.5&&point.y<floor&&distance*(j-1)/14>5&&h===camera.position.y){
+          camera.position.lerpVectors(centre,camera.position,(j-1)/14);
+          h=camera.position.y;
+          break;
+        }
+        h=max(h,centre.y+(floor-centre.y)/d);
       }
       camera.position.y=h;camera.lookAt(centre);
     }
     camera.updateMatrixWorld();
   }
   function pace(){
+    if(actor.swimming&&!actor.fall)return actor.dive>.25?'Diving':actor.speed>.12?'Swimming':'Floating';
+    if(!actor.fall&&!actor.air&&actor.depth>.08)return 'Wading';
     return actor.fall?(actor.air?'Falling':actor.fall.getUp>0?'Rising':'Tumbling'):actor.air?'Airborne':actor.brace>0?'Bracing':actor.land>.12?'Landing':
       actor.side&&actor.speed>.12?(actor.side>0?'Step right':'Step left'):actor.brake>.31?'Braking':actor.speed>=18.94?'Full charge':actor.speed>11?'Charging':actor.speed>3.7?'Running':actor.speed>.12?'Walking':
       abs(actor.omega)>.15?'Turning':'At rest';
@@ -180,7 +198,7 @@ export function createPlayer({scene,camera,terrain,hydro,mobile=false,notify=()=
       // A stamp or undo can remove a planted foot's support. Refit both
       // legs once rather than leaving a stationary foot floating forever.
       dirty=false;world.invalidate();
-      if(!actor.fall&&!actor.air){
+      if(!actor.fall&&!actor.air&&!actor.swimming){
         actor.y=world.floorAt(actor.x,actor.z);
         character.reset(actor);state=character.tick(0,actor);
       }
@@ -201,12 +219,12 @@ export function createPlayer({scene,camera,terrain,hydro,mobile=false,notify=()=
     const blink=d<.139?.5+.5*cos(PI*d/.139):0;
     if(blink!==blinkLast)moveLids(skin.geometry,blink);
     blinkLast=blink;
-    markers.update(state);fx.update(dt);view(real);
+    markers.update(state);fx.update(dt,actor);view(real);
     const tooFast=!!input.side&&!actor.fall&&!actor.air&&!actor.side&&(actor.speed>2.54||input.fast&&input.forward>0);
     if(tooFast&&!waiting)notify('Slow to a walk to sidestep',1500);
     waiting=tooFast;
     if(actor.blocked&&t>showBlock){
-      notify((actor.blocked==='sea'?'Deep water':'Steep face')+' · Turn or back up',1250);
+      notify('Steep face · Turn or back up',1250);
       showBlock=t+2;
     }
   }

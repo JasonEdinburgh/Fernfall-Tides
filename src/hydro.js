@@ -48,7 +48,7 @@ export function createHydro(terrain){
     function columnAt(px,pz){
       if(plan?!coverage(plan,px,pz):(x-px)**2+(z-pz)**2>(r+.4)**2)return terrain.column(px,pz);
       if(terrain.seed!=null){
-        original??=createField(terrain.seed);
+        original??=createField(terrain.seed,terrain.gentleRivers);
         return original.column(px,pz);
       }
       return {h:terrain.column(px,pz).h,complex:false};
