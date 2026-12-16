@@ -1,0 +1,2 @@
+# Preserve the exact offline build, including embedded fonts and minified code.
+index.html binary linguist-generated=true

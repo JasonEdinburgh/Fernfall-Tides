@@ -1,7 +1,7 @@
 // Edit these values to make your own version of the island.
 const island = {
   title: "Fernfall",
-  subtitle: "Horizons",
+  subtitle: "Alice’s Wilds",
   seed: 7321,                 // changes the details of the surrounding world
   gentleRivers: false,        // use wider, gentler banks on new landscapes
   start: [0,43],              // x and z in metres
@@ -11,6 +11,8 @@ const island = {
   vegetation: true,
   // Water volumes for the saved terrain, restored after replaying edits.
   waterLevels: [],
+  // Saved trees and bushes. Each row is [species, x mm, z mm, fall angle in milliradians].
+  brokenPlants: [],
   edits: []                   // [x, y, z, radius, build] per brush stroke
 };
 

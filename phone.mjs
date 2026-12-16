@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {networkInterfaces} from 'node:os';
 import {randomBytes} from 'node:crypto';
 import {createInterface} from 'node:readline/promises';
-const page=readFileSync(new URL('Fernfall-Tides.html',import.meta.url));
+const page=readFileSync(new URL('Fernfall-Alices-Wilds.html',import.meta.url));
 const lan=process.argv.includes('--lan');
 let address='127.0.0.1';
 if(lan){

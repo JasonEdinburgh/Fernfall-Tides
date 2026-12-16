@@ -15,6 +15,10 @@ import {makeLens} from './lens.js';
 import * as T from 'three';
 import {createTerrain} from './surface.js';
 import {createFlora} from './flora.js';
+import {brokenPlants} from './breakage.js';
+import {createCrashFX} from './crash-fx.js';
+import {createVoxelLight} from './voxel-light.js';
+import {createButterflies} from './butterflies.js';
 import {createHydro} from './hydro.js';
 import {createRex} from './rex/index.js';
 import {createReef} from './reef.js';
@@ -41,12 +45,12 @@ function fail(err){
 }
 
 function start(){
-  document.title=island.title+' '+island.subtitle+' · Tides';
+  document.title=island.title+' Tides · '+island.subtitle;
   document.querySelector('h1').textContent=island.title;
   document.querySelector('#brand p').textContent=island.subtitle;
   if(mobile){
     body.classList.add('mobile');
-    $('controls').textContent='Drag the left stick to move. Swipe to look around. Tap the map to travel to the reef, T. rex or Waterworks. Swim into deep water and use the arrows to dive or rise. Tap Fly and use the arrows to change altitude. In Sculpt, tap the land to dig, build or pour water. Tap repeatedly with a round brush or tap two corners for a rectangle. As a T. rex, hold Run while steering, or tap Sidestep to change the stick. Pinch to zoom.';
+    $('controls').textContent='Drag the left stick to move. Swipe to look around. Tap the map to travel to the reef, T. rex or Waterworks. Swim into deep water and use the arrows to dive or rise. Tap Fly and use the arrows to change altitude. In Sculpt, tap the land to dig, build or pour water. Tap repeatedly with a round brush or tap two corners for a rectangle. As a T. rex, hold Run while steering, or tap Sidestep to change the stick. Swipe to orbit and pinch to zoom. In Chase view, let go and move to follow again.';
   }
   const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',alpha:false});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.087,6700);
@@ -70,8 +74,12 @@ function start(){
   const detail=profile(mobile);
   const draw=makeLens(renderer,camera,mobile);
   const wx=createWeather(camera);
+  wx.projection={focal:0,scale:1};
+  wx.voxelLight=createVoxelLight(mobile);
+  wx.voxelLight.setEnabled(detail.voxelLight && island.vegetation);
   const lighting=daylight(scene,renderer,mobile,detail,wx);
-  const options={seed:island.seed,gentleRivers:!!island.gentleRivers,mobile,detail,wx,vegetation:island.vegetation};
+  const damage=brokenPlants(island.brokenPlants);
+  const options={seed:island.seed,gentleRivers:!!island.gentleRivers,mobile,detail,wx,vegetation:island.vegetation,damage,impact};
   const terrain=createTerrain(scene,options);
   const log=[],hydro=createHydro(terrain);
   options.hydro=hydro;
@@ -81,16 +89,54 @@ function start(){
   if(island.waterLevels?.length&&!hydro.restore(island.waterLevels))notify('Water levels could not be matched to the saved terrain');
   const water=ocean(scene,terrain,renderer,mobile,detail,wx,hydro),falls=waterfall(scene,terrain,wx);
   const flora=island.vegetation?createFlora(scene,terrain,options):null;
-  const fauna=island.dinosaurs?createFauna(scene,terrain,options):null;
+  const butterflies=flora&&createButterflies(scene,terrain,hydro,mobile,island.seed);
+  const fauna=island.dinosaurs?createFauna(scene,terrain,{...options,keepPlayerVisible:flora?.keepPlayerVisible}):null;
   const audio=ambience(),rain=createRain(scene,terrain,mobile);
+  const debris=createCrashFX(scene,terrain,hydro,mobile);
+  const hoofbeats=new WeakMap();
+  let roared=false;
+  function impact(event){
+    const {x,y,z,kind,size}=event;
+    if(kind==='trunk'){
+      terrain.fellTree?.(x,z);
+      wx.voxelLight.invalidate();
+      renderer.shadowMap.needsUpdate=true;
+    }
+    const distance=Math.hypot(x-camera.position.x,y-camera.position.y,z-camera.position.z);
+    if(distance>74)return;
+    debris.burst(event);
+    if(kind!=='grass')audio.impact(kind,distance,size);
+  }
+  function wildlife(time,dt,testing){
+    const body=!testing&&rider.active?rider.player.actor:null;
+    const threat=body?{x:body.x,y:body.y,z:body.z,a:body.a,speed:body.speed,vx:body.vx,vz:body.vz,roar:roared}:null;
+    fauna?.update(time,camera,dt,threat);
+    if(testing)return;
+    roared=false;
+    for(const h of fauna?.herd??[]){
+      if(hoofbeats.get(h)===h.hoof)continue;
+      hoofbeats.set(h,h.hoof);
+      if(!h.hoof||!h.skin.visible||h.panic<.24||h.speed<1.1)continue;
+      impact({kind:'herd',x:h.hoofX,y:h.hoofY,z:h.hoofZ,dx:Math.cos(h.a),dz:Math.sin(h.a),size:h.scale*1.52});
+    }
+    debris.update(dt,camera,wx);
+  }
   const rex=island.dinosaurs?createRex(scene,terrain,{...options,onRoar:play=>audio.roar(play)}):null;
   const reef=createReef(scene,terrain,options);
-  function grow(time,testing=false){
+  function grow(time,testing=false,dt=0){
+    // Focal length in drawing-buffer pixels includes resolution, zoom and FOV.
+    // Keep graphics distances as upper bounds for the streamed tree meshes.
+    const projection=wx.projection;
+    projection.focal=.5*canvas.height*camera.projectionMatrix.elements[5];
+    projection.scale=Math.min(1,Math.max(.52,projection.focal/(mobile?410:780)));
     terrain.update(pos);
     if(!flora)return;
-    const target=!testing&&rider.active?rider.player.skin:null;
-    flora.focusRex(target?.position??null,target?.rotation.y);
-    flora.update(time,camera);
+    const player=!testing&&rider.active?rider.player:null;
+    const target=player?.skin;
+    flora.focusRex(target?.position??null,target?.rotation.y,player?.actor.swimming?null:player?.state.legs);
+    flora.update(time,camera,player?.actor,dt);
+    wx.voxelLight.update(camera.position,terrain,flora.group,wx);
+    butterflies.update(time,camera,target?.position,wx,testing);
   }
   function preview(){
     localConditions();
@@ -104,7 +150,11 @@ function start(){
     const reduced=!settings.effects;
     if(eco!==reduced){eco=reduced;resize();}
     slow=0;fps.reset();
-    if(landChanged){terrain.setDetail(settings);flora?.setDetail(settings);}
+    wx.voxelLight.setEnabled(settings.voxelLight && island.vegetation);
+    if(landChanged){
+      terrain.setDetail(settings);flora?.setDetail(settings);
+      wx.voxelLight.invalidate();
+    }
     lighting.setDetail(settings);water.setDetail(settings);
     renderer.shadowMap.needsUpdate=true;
     if(menu.open)preview();
@@ -117,20 +167,24 @@ function start(){
   let stickX=0,stickY=0,stickId,drag,altTimer;
   const locked=()=>document.pointerLockElement===canvas;
   const release=()=>{if(locked())document.exitPointerLock();};
-  const rider=rexControls({scene,camera,terrain,hydro,mobile,notify,audio},{
+  const rider=rexControls({scene,camera,terrain,hydro,mobile,notify,audio,onRoar:()=>{roared=true;}},{
     keys,start:playRex,exit:explore
   });
   function playRex(route){
     release();velocityReset();cancelArea();
     if(rider.active)explore(false);
-    const start=route==='cliff'?[58,-20,-Math.PI]:route==='meadow'?[-917,381,Math.PI]:[pos.x,pos.z,yaw];
+    const start=route==='cliff'?[58,-20,-Math.PI]:route==='meadow'?[-917,381,Math.PI]:
+      route==='wilds'?[-896,383,-.68]:[pos.x,pos.z,yaw];
     if(!rider.enter(...start))return;
+    if(route==='wilds')rider.player.startChase();
     swimming=false;
     flight=edit=workshop=swimming=grounded=false;
     mode();moving();renderer.shadowMap.needsUpdate=true;
     if(route==='cliff'){
       rider.view();
       notify(mobile?'Push forward to go over the edge':'Hold W to run off the edge · X to try again');
+    }else if(route==='wilds'){
+      notify(mobile?'Roar to scatter the herd · Hold Run and push forward':'R to scare the herd · Shift + W to smash through saplings',4000);
     }else{
       notify(mobile?'Hold Run and push forward · Swipe to look':'Shift + W to charge · Q and E to sidestep · R to roar',3650);
     }
@@ -368,6 +422,7 @@ function start(){
   }
   function refresh(x,y,z,radius,fill,shape){
     hydro.refresh(x,y,z,radius,fill,shape);
+    wx.voxelLight.invalidate();butterflies?.invalidate();
     reef.refresh(x,z,radius);rex?.reground(x,z,radius);
     water.refresh(x,z,radius);flora?.refresh(x,z,radius);fauna?.reground(x,z,radius);
     rider.invalidate();
@@ -414,6 +469,7 @@ function start(){
     renderer.shadowMap.needsUpdate=true;
   }
   function focusSite(site){
+    if(site==='run'){playRex('wilds');return;}
     rider.leave();
     if(site==='rex'){
       const x=24,z=52;
@@ -511,7 +567,7 @@ function start(){
   $('home').onclick=()=>{menu.close();reset();};
   const worlds=createWorldPicker(pristine,island);
   $('save').onclick=()=>{
-    worlds.save(log,hydro.snapshot());
+    worlds.save(log,hydro.snapshot(),damage.snapshot());
     menu.close();notify('Playable copy created');
   };
   // A second finger can select tools while the first is still moving.
@@ -624,7 +680,7 @@ function start(){
     $(id).onlostpointercapture=()=>keys.delete(code);
   }
   reset();
-  custom=myGame({THREE:T,scene,camera,terrain,notify,weather:wx,hydro,rex,get playerRex(){return rider.player;}});
+  custom=myGame({THREE:T,scene,camera,terrain,notify,weather:wx,hydro,rex,flora,fauna,debris,get playerRex(){return rider.player;}});
   const now=()=>performance.now();
   let time=0,prev=0,slow=0,frames=0,paused=false;
   function frame(ms){
@@ -645,7 +701,9 @@ function start(){
       const renderTime=time+(testing?$('flightProgress').value:0);
       // Keep sky updates and rain at the regular rate for a representative flight.
       localConditions();wx.update(dt,camera,terrain,testing);rain(wx,camera);audio.update(wx,camera);
-      grow(renderTime,testing);fauna?.update(renderTime,camera,testing?0:dt);
+      const slowed=rider.active&&(rider.player.slowed||rider.player.inspecting);
+      const simDt=testing?0:slowed?dt*.5:dt;
+      grow(renderTime,testing,simDt);wildlife(renderTime,simDt,testing);
       rex?.update(renderTime,camera,testing?0:dt);reef.update(renderTime,camera,wx.underwater);falls(renderTime);
       if(!testing)custom?.(time,dt);
       lighting.update(renderTime,camera);marker.visible=false;

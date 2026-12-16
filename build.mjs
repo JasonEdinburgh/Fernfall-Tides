@@ -10,5 +10,5 @@ const html=read('src/index.html','utf8')
   .replace('@bodyFont',enc('node_modules/@fontsource/dm-sans/files/dm-sans-latin-500-normal.woff2'))
   .replace('@js',()=>bundle.outputFiles[0].text.replaceAll('</script','<\\/script'))
   .replace('@license',()=>licenses+'\n\nWeather Study · https://github.com/Ahmet-Dedeler/weather-study\n'+read('src/weather-study/LICENSE','utf8'));
-write('Fernfall-Tides.html',html);
-console.log('Built Fernfall-Tides.html — '+(html.length/1e6).toFixed(2)+' MB.');
+write('Fernfall-Alices-Wilds.html',html);
+console.log('Built Fernfall-Alices-Wilds.html — '+(html.length/1e6).toFixed(2)+' MB.');

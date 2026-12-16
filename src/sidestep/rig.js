@@ -17,15 +17,35 @@ function solveLeg(f,s,body){
   const hip=s.hip=f.upper.position.clone().applyQuaternion(body.quaternion).add(body.position);
   // The hock is above the ground. Roll it forward over the anchored toes
   // through stance, and flex it to tuck the lower leg during recovery.
-  const angle=.58+.42*(s.ball.x-hip.x-.09)+.26*s.arc;
+  const x=s.ball.x-hip.x,z=s.ball.z-hip.z-f.c.z;
+  // Keep the recovering foot clear of the belly. A forward reach needs
+  // more drop than a toe swinging through beneath the hip.
+  const drop=max(hip.y-s.ball.y,s.planted?max(1.32,1.22+.53*x):1.6+.18*max(0,x));
+  s.ball.y=hip.y-drop;
   const lengthXY=Math.hypot(f.c.x,f.c.y);
+  // The hock can roll while the toes stay planted. Intersect its circle
+  // with the thigh/shin reach before solving the knee. Leave a bend at
+  // both ends so the leg cannot lock straight or fold back onto itself.
+  const span=Math.hypot(x,drop),straight=Math.atan2(x,drop);
+  const angleFor=d=>Math.acos(max(-1,min(1,(span*span+lengthXY*lengthXY+z*z-d*d)/
+    max(.0001,2*span*lengthXY))));
+  const bend=angleFor(3.065),fold=angleFor(1.14);
+  const desired=max(-.24,min(1.42,.58+.42*(x-.09)+.26*s.arc));
+  const angle=max(straight-bend,min(straight+bend,max(desired,straight+fold)));
   const ankle=s.ankle=s.ball.clone().add(v(-lengthXY*sin(angle),lengthXY*cos(angle),-f.c.z));
-  // The other two segments form a triangle. Project a forward, slightly
-  // outward vector onto its bend plane to choose the knee solution.
-  const axis=ankle.clone().sub(hip),d=axis.length();
+  // A ledge can leave even a fully unrolled foot out of reach. Draw it
+  // back inside the reachable shell, including the toe segment.
+  const axis=ankle.clone().sub(hip);
+  axis.y=min(-.52,axis.y);
+  const d=max(1.14,min(3.065,axis.length()));
   axis.normalize();
-  const pole=v(1,0,.115*f.side);
-  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const aligned=hip.clone().addScaledVector(axis,d);
+  s.ball.add(aligned.clone().sub(ankle));
+  ankle.copy(aligned);
+  // Hinge about the lateral axis. A projected forward pole changes
+  // sign when a trailing ankle rises past the hip on a steep descent.
+  const outward=.115*f.side;
+  const pole=v(-axis.y,axis.x+outward*axis.z,-axis.y*outward).normalize();
   const along=(f.la*f.la-f.lb*f.lb+d*d)/(2*d);
   const knee=s.knee=hip.clone().addScaledVector(axis,along)
     .addScaledVector(pole,sqrt(max(0,f.la*f.la-along*along)));
@@ -106,7 +126,34 @@ export function rig(world,mobile=false){
   skin.bind(new T.Skeleton(bones));
 
   const tailSolve=world?tailContact(world,skin,body,tail):null;
-  let previousTime=-1;
+  let previousTime=-1,previousState;
+  // A collision, take-off or a cliff can change the support height within
+  // one tick. Move the entire leg toward the new solution together. Most
+  // steps follow the solver exactly, including their world-space lock.
+  const chains=feet.map(f=>[f.upper,f.lower,f.meta,f.sole].map(b=>({
+    bone:b,last:new T.Quaternion()
+  })));
+  function recover(state,steps){
+    const dt=state.time-previousTime;
+    for(let i=0;i<2;i++){
+      const joints=chains[i];
+      // At high refresh rates there can be two draws of the same tick.
+      // Never consume an extra recovery step on the second draw.
+      let fraction=state===previousState?0:1;
+      if(dt>0&&previousTime>=0){
+        const limit=min(.88,dt*46);
+        for(const {bone,last} of joints){
+          const angle=2*Math.acos(min(1,abs(last.dot(bone.quaternion))));
+          if(angle>limit)fraction=min(fraction,limit/angle);
+        }
+      }
+      for(const {bone,last} of joints){
+        if(fraction<1)bone.quaternion.slerp(last,1-fraction);
+        last.copy(bone.quaternion);
+      }
+      steps[i].recovering=fraction<1;
+    }
+  }
   const localTurn=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'));
   function flop(f,base){
     const relax=ease(0,.29,f.age)*(1-f.getUp),rise=f.getUp;
@@ -182,7 +229,7 @@ export function rig(world,mobile=false){
       const pad=v(dx*c+dz*s,p.y-base,dz*c-dx*s);
       const orientation=rotation(p.roll,root.a-p.a,p.pitch);
       const ball=v(0,.15,0).applyQuaternion(orientation).add(pad);
-      return {ball,pad,orientation,arc:p.arc||0};
+      return {ball,pad,orientation,arc:p.arc||0,planted:p.planted};
     });
     const breath=sin(time*2.37);
     const brace=sin(PI*actor.brace/.39)*actor.impact;
@@ -211,10 +258,22 @@ export function rig(world,mobile=false){
       .11*roar+.016*sin(1.75*time)-(.68-.36*swim)*pitch-.029*run-.16*surface,'YXZ');
     jaw.rotation.z=-.48*roar-.034-.022*sin(1.79*time+.38)-run*(.07+.035*sin(6.7*time));
     if(actor.fall)flop(actor.fall,base);
+    recover(state,steps);
     skin.updateMatrixWorld(true);
     if(world&&actor.fall)settle(actor.fall);
+    // Let the footwork display and the grass use the actual pad during
+    // recovery. Release the contact while the leg cannot bear weight.
+    // Replace the frame's copy, leaving the gait's intended landing alone.
+    if(state!==previousState&&!actor.fall)for(let i=0;i<2;i++){
+      const step=steps[i];
+      const target=v(0,.15,0).applyQuaternion(step.orientation).add(step.pad);
+      if(step.recovering||target.distanceTo(step.ball)>.0001){
+        const {x,y,z}=v(0,-.15,0).applyMatrix4(feet[i].sole.matrixWorld);
+        state.legs[i]={...state.legs[i],x,y,z,planted:false};
+      }
+    }
     tailSolve?.(previousTime<0||time<=previousTime?0:time-previousTime);
-    previousTime=time;
+    previousTime=time;previousState=state;
     return steps;
   }
   return {skin,feet,body,head,pose};

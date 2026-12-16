@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 
-const url=pathToFileURL(resolve('Fernfall-Tides.html')).href;
+const url=pathToFileURL(resolve('Fernfall-Alices-Wilds.html')).href;
 const browser=await chromium.launch({executablePath:process.env.FERNFALL_BROWSER||undefined,
   headless:true,args:['--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows']});
 try {
@@ -54,7 +54,7 @@ try {
     }
     await p.goto(url);
     await p.locator('#loading').waitFor({state:'hidden',timeout:45000});
-    assert.equal(p.url(),url);assert.equal(await p.title(),'Fernfall Horizons · Tides');
+    assert.equal(p.url(),url);assert.equal(await p.title(),'Fernfall Tides · Alice’s Wilds');
     assert(await p.locator('#world').isVisible());
     const initial=await readFps();
     if(!mobile){

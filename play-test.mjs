@@ -35,7 +35,7 @@ try {
     const url=pathToFileURL(resolve(file)).href;
     await page.goto(url);
     await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
-    assert.equal(page.url(),url);assert.equal(await page.title(),'Fernfall Horizons · Tides');
+    assert.equal(page.url(),url);assert.equal(await page.title(),'Fernfall Tides · Alice’s Wilds');
     assert(await page.isVisible('#beRex'));
   };
   const wait=async t=>page.waitForFunction(t=>game.weather.time>=t,(await page.evaluate(()=>game.weather.time))+t);
@@ -43,7 +43,7 @@ try {
   const actor=()=>page.evaluate(()=>{const r=game.playerRex,a=r.actor;
     return {active:r.active,x:a.x,z:a.z,y:a.y,view:r.viewMode,pace:r.pace,speed:r.speed};
   });
-  await load('Fernfall-Tides.html');
+  await load('Fernfall-Alices-Wilds.html');
   await shot('home');
   await click('#beRex');await wait(.55);
   const home=await actor();assert(home.active);await shot('start');

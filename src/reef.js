@@ -78,6 +78,88 @@ function leaves(tall){
   return m.finish();
 }
 
+// A single long stipe carries two staggered rows of blades. All the
+// blades grow from points on the same curved stalk so the current can
+// bend the whole silhouette without pulling the leaves free.
+function featherKelp(){
+  const m=model(),r=stream(3594);
+  const root=color(0x144237),stem=color(0xc9a83b),edge=color(0xf1ed6c);
+  const green=color(0x85bb38),olive=color(0x2d8440);
+  const axis=t=>[.07*t*sin(6*t)+.06*t*t,t,.043*t*cos(7*t)];
+  const shaft=[];
+  for(let i=0;i<=16;i++){
+    const t=i/16,w=.009-.005*t;
+    shaft.push([...axis(t),w,w,root.clone().lerp(stem,t**.5),1]);
+  }
+  shaft.unshift([0,-.05,0,.03,.03,root,.4]);
+  m.sweep(shaft,5);
+  for(let i=2;i<=15;i++){
+    const t=i/16,[x,y,z]=axis(t),a=i*PI+1.6*t+.54*r();
+    const lobe=sin(PI*t)**.6;
+    const reach=lobe*(.16+.1*r()),rise=min(.99-t,.084+.11*r());
+    const width=(.019+.019*r())*lobe;
+    const base=olive.clone().lerp(green,t);
+    let prev;
+    for(let j=0;j<=5;j++){
+      const u=j/5,d=u*reach,w=width*(.03+.97*sin(u*PI)**.7);
+      const c=base.clone().lerp(edge,.26*u+.52*u*u);
+      let start;
+      for(let side=-1;side<=1;side++){
+        const curl=side*w,roll=sin(9*u+3*a);
+        const id=m.vertex(x+d*cos(a)-curl*sin(a),
+          y+rise*(.74*u+.25*u*u)+curl*roll*.55-abs(curl)*.24,
+          z+d*sin(a)+curl*cos(a),c,side===0?1.26:side===1?.93:.67);
+        if(side===-1)start=id;
+      }
+      if(j)m.strip(prev,start,3,false);
+      prev=start;
+    }
+  }
+  return m.finish();
+}
+
+// A low cushion of many fine leaves, seen between the larger ribbons.
+// Four triangles per leaf keep a thick bed cheaper than a single kelp.
+function eelgrass(){
+  const m=model(),r=stream(203),base=color(0x0d493b),leaf=color(0x52ae62),tip=color(0xd0e959);
+  for(let i=0;i<34;i++){
+    const a=2.4*i,radius=.56*Math.sqrt(r()),b=a*.51+r()*2;
+    const x=radius*cos(a),z=radius*sin(a),h=.38+.61*r(),w=.021+.032*r();
+    const dx=.18+.24*cos(a),dz=.2*sin(a),u=w*cos(b),v=w*sin(b);
+    const s=m.vertex(x-u,-.17,z-v,base,.75);
+    m.vertex(x+u,-.17,z+v,base);
+    m.vertex(x+.24*dx-u,.55*h,z+.24*dz-v,leaf,.8);
+    m.vertex(x+.24*dx+u,.55*h,z+.24*dz+v,leaf,1.18);
+    m.vertex(x+dx-.06*u,h,z+dz-.06*v,tip,.6+r()*.48);
+    m.vertex(x+dx+.06*u,h,z+dz+.06*v,tip,.6+r()*.48);
+    m.strip(s,s+2,2,false);m.strip(s+2,s+4,2,false);
+  }
+  return m.finish();
+}
+
+// Scalloped plates with brighter growing edges. Offset the centres as
+// each cup rises so the lower shelves remain in the light.
+function plates(){
+  const m=model(),heart=color(0x802653),body=color(0xfc7842),rim=color(0xffedb5);
+  const n=19;
+  for(let k=0;k<3;k++){
+    const a=k*2.39,x=.12*cos(a),z=.12*sin(a),y=.09+.26*k;
+    let prev;
+    for(const [w,h,c,light] of [[.06,-.29,heart,.55],[.24,.04,body,.8],[.54,.18,body,1],[.58,.22,rim,1.28]]){
+      let start;
+      for(let j=0;j<n;j++){
+        const b=tau*j/n,flute=sin(6*b+a),wave=cos(3*b-a);
+        const d=w*(1-.12*k)*(1+.12*wave+.06*flute);
+        const id=m.vertex(x+d*cos(b),y+h+d*(.093*flute+.12*wave),z+d*sin(b),c,light+.1*flute);
+        if(!j)start=id;
+      }
+      if(prev!==undefined)m.strip(prev,start,n);
+      prev=start;
+    }
+  }
+  return m.finish();
+}
+
 function antlers(){
   const m=model(),r=stream(97122),red=color(0xe43442),pink=color(0xff6364),tip=color(0xffdeb0);
   // Flattened fan of branching staghorn coral.
@@ -158,7 +240,7 @@ function fish(){
   return m.finish();
 }
 
-// A single draw per species. Only kelp, ribbon grass and tail fins move.
+// A single draw per species. Only leaves and tail fins move.
 // Work in mesh space so the holdfast stays attached to the floor.
 function batch(group,name,g,capacity,clock,motion=0){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
@@ -183,12 +265,17 @@ function batch(group,name,g,capacity,clock,motion=0){
         `:`
         float f=max(0.,position.y);
         ${motion?`
+        // Project a shared current into the randomly rotated plant.
+        // Short grass bends with the kelp but only its tips flutter.
         float wave=reefTime*1.35+phase-1.6*f;
-        transformed.x+=.094*sin(wave)*f*f+.018*sin(6.6*f+wave*1.5)*f;
-        transformed.z+=.047*cos(wave*1.3+.6)*f;
+        vec2 current=vec2(.11*sin(wave),.054*cos(wave*1.3+.6))*f*f;
+        vec2 right=normalize(instanceMatrix[0].xz);
+        transformed.x+=dot(current,right)+.018*sin(6.6*f+wave*1.5)*f;
+        transformed.z+=dot(current,vec2(-right.y,right.x));
         `:''}
         // Sink the outer ring into the sand before retiring a tile.
         transformed.y-=1.5*smoothstep(${clock.far-5}.,${clock.far}.,distance(root.xz,cameraPosition.xz));
+        if(instanceMatrix[1].y<=.001)transformed=vec3(0.);
         `}
       `
     );
@@ -203,15 +290,20 @@ export function createReef(scene,terrain,{seed=7321,mobile=false,hydro}){
   const rocks=batch(reef,'Basalt outcrops',ledge(),size*3,clock);
   const meadow=batch(reef,'Ribbon grass',leaves(false),size*6,clock,1);
   const kelp=batch(reef,'Kelp',leaves(true),size*2,clock,1);
+  const fronds=batch(reef,'Feather kelp',featherKelp(),size*2,clock,1);
+  const turf=batch(reef,'Eelgrass',eelgrass(),size*5,clock,1);
+  const shelves=batch(reef,'Plate coral',plates(),size,clock);
   const fans=batch(reef,'Antler coral',antlers(),size,clock);
   const tubes=batch(reef,'Tube sponges',chimneys(),size,clock);
   const fishMesh=batch(reef,'Bannerfish',fish(),24,clock,2);
-  const still=[rocks,meadow,kelp,fans,tubes],tidal=[];
+  const still=[rocks,meadow,kelp,fronds,turf,shelves,fans,tubes],tidal=[];
   const pose=new T.Object3D(),white=color(0xffffff);
   const rockTone=[0xbababd,0xc3ac98,0xfffcf6,0xc8d7ce];
   const coralTone=[0xff873c,0xffb7e9,0xffe6bc,0xf5bdff];
   const greenTone=[0xfffcd3,0xceffff,0xcffff6,0xffbc46];
   const spongeTone=[0xffc7cf,0xff9362,0xb0a6ff,0xd7e9ff];
+  const plateTone=[0xfffdeb,0xff9bf2,0xffc877,0xffe6ce];
+  const featherTone=[0xffde90,0xa9fff6,0xffac66,0xf6ffcc];
   const choose=(set,n)=>set[Math.floor(n*set.length)];
   let cx=NaN,cz=NaN,dirty=false;
   function place(mesh,x,y,z,yaw,w,h,d,tint,k=1){
@@ -230,6 +322,11 @@ export function createReef(scene,terrain,{seed=7321,mobile=false,hydro}){
   }
 
   function anchor(mesh,x,z,width,height,yaw,tint,spread=width,lift=0){
+    // Nothing outside this radius can reappear before the swimmer
+    // crosses into a new cell. Skip the corners of the square grid.
+    const dx=max(0,abs(x-(cx+.5)*cell)-cell*.5);
+    const dz=max(0,abs(z-(cz+.5)*cell)-cell*.5);
+    if(dx*dx+dz*dz>clock.far**2)return;
     const col=terrain.column(x,z);
     // Reefs grow on the original seabed. A brush clears the affected
     // growth with some room for swaying. Undo restores the original site.
@@ -257,17 +354,32 @@ export function createReef(scene,terrain,{seed=7321,mobile=false,hydro}){
     anchor(rocks,6.94,11.96,.72,.72,1.2,0xc8d7ce);
     anchor(fans,6.94,11.96,.79,.84,.61,0xffad5b,.74,.43);
     for(let i=0;i<5;i++)anchor(meadow,6.33+.36*i,11.89+.4*sin(i*2),.55,.63,i,0xd4e97f);
+    anchor(shelves,2.95,10.36,1.04,.94,.6,0xfffceb);
+    anchor(shelves,6.41,10.8,1.31,1.45,-1.23,0xffacee);
+    anchor(shelves,6.96,9.43,.93,.97,.17,0xffe6af);
+    for(let i=0;i<3;i++){
+      anchor(fronds,2.03+.41*i,9.42-i*.96,2.7,3.8,.7-i*.49,featherTone[i]);
+      anchor(fronds,7.17+.46*i,10.4-i*1.65,2.9,3.57-i*.28,.95+i*.82,featherTone[3-i]);
+    }
+    for(let i=0;i<4;i++){
+      anchor(turf,2.76+.17*i,11.48-.64*i,.85,.58,.7*i,0xd5ffae);
+      anchor(turf,6.14-.09*i,10.97-.84*i,1.12,.78,.85*i,0xafffec);
+    }
   }
   // Species share a patchy habitat, with sandy gaps between lush beds.
   // Position streams are independent per cell, so digging on one side of
   // a channel cannot move the plants on the other side.
   function colony(i,j){
-    const r=stream(Math.imul(i,73856093)^Math.imul(j,19349663)^Math.imul(seed,39901));
+    const key=Math.imul(i,73856093)^Math.imul(j,19349663)^Math.imul(seed,39901);
+    const r=stream(key),variation=stream(key^0x5af441c9);
     const x=(i+.13+.74*r())*cell,z=(j+.13+.74*r())*cell;
     const floorY=terrain.sample(x,z).h;
     if(floorY>-.44||floorY< -43)return;
     const field=.48+.22*sin(.45*x+.13*z)+.27*cos(.34*z-.2*x)+.22*r();
     if(field<.23)return;
+    // Broad fields of tall kelp alternate with low reefs. A little
+    // variation at the edge blends the two habitats without a hard seam.
+    const forest=sin(.22*x-.17*z)+.6*cos(.27*z+.08*x)+.53*variation()>.48;
     const a=tau*r(),s=.42+.52*r();
     if(field>.58||r()<.32){
       const h=min(s*.82,-floorY-.42);
@@ -277,7 +389,9 @@ export function createReef(scene,terrain,{seed=7321,mobile=false,hydro}){
         const fan=shell<.44;
         const tint=choose(fan?coralTone:spongeTone,r());
         const size=.49+s*r()*.87;
-        anchor(fan?fans:tubes,x,z,size,size*.89,a+.57,tint,size,h*.61);
+        if(variation()<(forest?.24:.5)){
+          anchor(shelves,x,z,size*1.32,size*.93,a+.57,choose(plateTone,variation()),size*1.32,h*.61);
+        }else anchor(fan?fans:tubes,x,z,size,size*.89,a+.57,tint,size,h*.61);
       }
       for(let k=0;k<2;k++){
         const angle=a+2.35+k*1.6,b=.18+.49*r();
@@ -289,13 +403,19 @@ export function createReef(scene,terrain,{seed=7321,mobile=false,hydro}){
       for(let k=0;k<(field>.81?2:1);k++){
         const ang=a+.57+k*1.31,R=1.2+r()*.6;
         const h=length*(1-k*.19);
-        anchor(kelp,x+R*cos(ang),z+R*sin(ang),h*.84,h,ang+r(),choose(greenTone,r()));
+        const yaw=ang+r(),tint=choose(greenTone,r());
+        if(forest&&floorY< -1.6){
+          const tall=min(5.5,h*(1.55+.53*variation()));
+          anchor(fronds,x+R*cos(ang),z+R*sin(ang),min(3.2,tall*.92),tall,yaw,choose(featherTone,variation()));
+        }else anchor(kelp,x+R*cos(ang),z+R*sin(ang),h*.84,h,yaw,tint);
       }
     }
     const q=field>.72?6:3;
     for(let k=0;k<q;k++){
       const ang=a+k*2.39,R=.73+1.53*r(),h=.18+r()*.53;
-      anchor(meadow,x+cos(ang)*R,z+sin(ang)*R,h,h,r()*tau,choose(greenTone,r()));
+      const yaw=r()*tau,tint=choose(greenTone,r());
+      const grass=k%3!==0;
+      anchor(grass?turf:meadow,x+cos(ang)*R,z+sin(ang)*R,grass?h*1.66:h,h,yaw,tint);
     }
   }
 

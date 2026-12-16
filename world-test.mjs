@@ -40,7 +40,7 @@ try {
       const result=page.waitForEvent('download');await tap(id);
       const item=await result;await item.saveAs(path(file));return item.suggestedFilename();
     };
-    await load('Fernfall-Tides.html');
+    await load('Fernfall-Alices-Wilds.html');
     await tap('#mapFace');await tap('[data-site="water"]');await tap('#basin');await tap('#channel');
     await page.waitForFunction(()=>game.hydro.waterAt(.25,-4.75,35.25)?.depth>.02);
     await tap('#menu');
@@ -64,9 +64,9 @@ try {
     assert.deepEqual(await world(fresh),expected);await fresh.close();
     assert.deepEqual(await world(page),original);
     const name=await download('#downloadWorld','clean.html');
-    assert.match(name,/12345.*Gentle/);
+    assert.match(name,/Tides Wilds.*12345.*Gentle/);
     await tap('#worldClose');
-    await download('#save','saved.html');
+    assert.match(await download('#save','saved.html'),/Tides Wilds.*7321/);
     assert.match(readFileSync(path('saved.html'),'utf8'),/waterLevels: \[\[/);
     await load(path('saved.html'));assert.deepEqual(await world(page),original);
     await load(path('clean.html'));assert.deepEqual(await world(page),expected);

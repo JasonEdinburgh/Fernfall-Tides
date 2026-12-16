@@ -1,12 +1,33 @@
-Fernfall Horizons · Tides 0.9.0
+Fernfall Tides · Alice’s Wilds   •   Experimental edition 5
 
-Open Fernfall-Tides.html in a browser with hardware acceleration. On a PC,
-that single file is all you need. Keep your older saved worlds too.
+Open docs/index.html in a browser with hardware acceleration.
+If you build from source, open Fernfall-Alices-Wilds.html instead. Keep your older saved worlds too.
 
-Choose Be T. rex or press V. Press V again to explore on foot.
+Try M → Meadow run. Watch the little dinosaurs grazing. Press R to
+scare them, or hold Shift + W and charge straight through the saplings.
+On a touch screen, hold Run and push the stick forward. Tap Roar.
+Turn the speaker on to hear the trees crack and the herd run.
+Stop and drag the view around to see the trail behind you.
+Watch for blue and gold butterflies. Tap the clock and pick Night to
+see fireflies, or Noon to bring the butterflies back.
+Drag to look around. Let go while running to follow him again.
+Double-click to reset the angle and zoom. Press C once for a side view.
+X returns to the start of the run. The broken plants stay down.
+For the kelp beds, press M and choose Lagoon reef.
+
+For bigger trees, try M → Cherry grove. Press V, then hold Shift + W.
+The bigger the trunk, the more speed you lose when it falls.
+Try Gear → Play as a T. rex → Charge through the meadow to climb a long
+hill. Keep running to pick up speed again on the other side.
+
+To start from your current position, choose Be T. rex or press V. Press V again to explore on foot.
 
 The corner map follows you. Use + or − to zoom. Tap the map or press M
 to see your seed and travel. Turn off Show corner map in Settings to hide it.
+
+Open the gear. Dense grass is the first slider below Graphics.
+Try 100 m to fill the meadow, or 0 to see just the tufts and flowers.
+Voxel lighting adds dappled shade under the trees.
 
 For a clearer run, open the gear and slide Tree density to 5%.
 Choose 0% for open land or 100% to bring back the full forest.
@@ -20,7 +41,7 @@ Two fun starts
 New worlds
   Gear → New world → Random. Try Gentler for easier river crossings.
   Play in new tab keeps your current world open. Download playable world
-  gives you a fresh offline copy, without old buildings or water edits.
+  gives you a fresh offline copy with untouched ground, plants and water.
   Seed 7321 with Original riverbanks brings back the starting terrain.
   To keep your own changes, use Save a playable copy before closing.
 
@@ -51,7 +72,7 @@ If it runs slowly, choose the gear and set Graphics to Performance.
 Try turning on clouds, shadows or reflections one at a time.
 
 Exploring on foot or in flight
-  Press M or tap the map. Try the three places at the top.
+  Press M or tap the map. Try the shortcuts above the map.
 
 Lagoon reef
   Swim among the fish and kelp. Look where you want to go and move forward.
@@ -83,7 +104,8 @@ and Automatic to resume. Manual storms include lightning flashes.
 F3 toggles the frame rate.
 
 Use the gear and Save a playable copy before closing. Reopen the downloaded
-HTML to keep your land changes and water levels. There is no automatic save.
+HTML to keep your land changes, water levels, broken trees and bushes.
+Flattened grass springs back. There is no automatic save.
 The gear also has Fly to last edit. The map can take you back to Waterworks.
 
 The source kit includes README.md with phone instructions and a guide for

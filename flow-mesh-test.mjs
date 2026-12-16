@@ -58,11 +58,21 @@ for(const t of tiles){
 assert.deepEqual(corner,Array(4).fill(Math.fround(p.cells[k][0].depth-1)));
 
 // Replacing a distant solver with the ocean must repair its cutout.
+function seaArea(){
+  const p=sea.geometry.attributes.position;
+  let area=0;
+  for(let i=0;i<p.count;i+=6){
+    const w=p.getX(i+5)-p.getX(i),d=p.getZ(i+5)-p.getZ(i);
+    assert(w>0&&w<=128&&d>0&&d<=128);
+    area+=w*d;
+  }
+  return area;
+}
 cam.position.set(0,5,160);cam.lookAt(0,5,0);
 water.setDetail({horizon:80});draw();
-assert.equal(tiles.length,0);assert.equal(sea.geometry.attributes.position.count,6);
+assert.equal(tiles.length,0);assert.equal(seaArea(),9200**2);
 water.setDetail({horizon:500});draw();
-assert(tiles.some(t=>t.visible));assert(sea.geometry.attributes.position.count>6);
+assert(tiles.some(t=>t.visible));assert.equal(seaArea(),9200**2-p.nx*p.nz*p.step**2);
 console.log('Water coverage, shared tile edges, sparse uploads, camera turns and horizon changes passed');
 
 // An ocean channel runs under an elevated pool right at the grid edge.

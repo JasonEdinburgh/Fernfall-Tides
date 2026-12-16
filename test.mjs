@@ -13,7 +13,7 @@ try {
  p.on('request',req=>{if(req.url().startsWith('http'))errors.push('external request')});
  const load=async file=>{
   await p.goto(pathToFileURL(resolve(file)).href);await p.locator('#loading').waitFor({state:'hidden',timeout:45000});
-  assert.equal(await p.title(),'Fernfall Horizons · Tides');
+  assert.equal(await p.title(),'Fernfall Tides · Alice’s Wilds');
  };
  p.setDefaultTimeout(12000);
  await p.addInitScript(()=>{const set=window.setTimeout;window.setTimeout=function(fn,...args){
@@ -23,7 +23,7 @@ try {
    }
    return set(fn,...args);
  }});
- await load('Fernfall-Tides.html');
+ await load('Fernfall-Alices-Wilds.html');
  const measure=()=>p.evaluate(()=>[...opts.camera.position.toArray(),opts.camera.rotation.y,opts.terrain.height(0,39)].map(v=>Math.round(v*100)/100));
  const wait=async n=>p.evaluate(n=>new Promise(resolve=>{function tick(){if(--n<=0)resolve();else requestAnimationFrame(tick);}requestAnimationFrame(tick)}),n);
  const start=await measure();console.log({start});

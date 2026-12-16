@@ -131,7 +131,7 @@ export function createRig(palette,mobile,material,ground){
     f.previous=step.phase;f.planted=step.planted;
   }
 
-  function pose(phase,steps,time,motion=1,delta=1/60){
+  function pose(phase,steps,time,motion=1,delta=1/60,browse=0,alarm=0){
     const first=origin===undefined||abs(phase-previousPhase)>1;
     const dt=max(0,delta),blend=first?1:1-Math.exp(-11*dt);
     const phi=phase*tau;
@@ -183,7 +183,8 @@ export function createRig(palette,mobile,material,ground){
     }
     // The stride clock can stop. Breathing and small exploratory movements
     // continue on the game's own clock and freeze when it is paused.
-    neck.rotation.z=-.42*pitch+.012*motion*sin(2*phi-.55);
+    neck.rotation.z=-.42*pitch+.012*motion*sin(2*phi-.55)
+      -browse*(1.36+.055*sin(2.4*time))+alarm*(.11+.045*sin(2*phi));
     const morph=skin.morphTargetInfluences;
     morph[0]=.36+.285*sin(.71*time)+.065*motion*sin(2*phi-1.6);
     morph[1]=.38*motion*sin(phi-.65)+.39*sin(.78*time);

@@ -48,7 +48,7 @@ try {
     const slider=async(id,value)=>page.locator(id).evaluate((el,n)=>{
       el.value=n;el.dispatchEvent(new Event('input'));
     },value);
-    await load('Fernfall-Tides.html');
+    await load('Fernfall-Alices-Wilds.html');
     await click('#menu');await click('#rexSettings summary');await click('#sprint');
     await click('#rexSculpt');await click('#raise');
     assert.equal(await page.getAttribute('#round','aria-pressed'),'true');

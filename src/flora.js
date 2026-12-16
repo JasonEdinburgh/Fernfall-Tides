@@ -1,9 +1,13 @@
 import {createCrown} from './crowns.js';
+import {woodland,areaSeed,clearing,flowerGlade,spacing,grassPhase} from './woodland.js';
 import {drawBark} from './bark.js';
 import {profile} from './quality.js';
 import * as THREE from 'three';
 import {createField} from './field.js';
+import {createGrassTrail} from './grass-trail.js';
+import {brokenPlants,createBreakage,fallenPose} from './breakage.js';
 import {landUniforms,landWeather} from './canopy.js';
+import {voxelLightGLSL} from './voxel-light.js';
 
 // Each species shares one mesh. A small leaf atlas is drawn once at startup.
 const TAU = Math.PI * 2;
@@ -90,14 +94,17 @@ function atlas() {
       leaf(x,y,min(502,max(10,X)),max(Y,10),38+R()*29,155+R()*100);
     }
   }
-  cell(5); // Grass stems
+  cell(5); // Grass stems. Keep a strong silhouette in the smaller mip levels.
   for(let i=0; i<63; i++) {
-    const x=85+R()*340, y=36+R()*330, a=(x-256)*.36+(R()-.5)*95;
-    const w=2+5*R();
-    c.fillStyle=grey(152+103*R());
+    const x=65+R()*382, y=33+R()*282, a=(x-256)*.28+(R()-.5)*65;
+    const w=4+6*R();
+    const tone=161+94*R();
+    const blade=c.createLinearGradient(x,508,x+a,y);
+    blade.addColorStop(0,grey(.61*tone));blade.addColorStop(.8,grey(tone));
+    c.fillStyle=blade;
     c.beginPath(); c.moveTo(x-w,508);
-    c.quadraticCurveTo(x-w,150+y*.72,x+a,y);
-    c.quadraticCurveTo(x+w,145+y*.72,x+w,508); c.fill();
+    c.quadraticCurveTo(x-w,184+y*.57,x+a,y);
+    c.quadraticCurveTo(x+w,181+y*.57,x+w,508); c.fill();
   }
   cell(6); // Heliconia
   for(let i=0;i<3;i++){
@@ -203,6 +210,13 @@ function atlas() {
 
 class Plant {
   xyz=[]; uv=[]; rgb=[]; normals=[]; indices=[]; wind=[];
+  // A branch and its leaves share the same representative width and hinge.
+  // No extra vertex data for the thousands of ground plants.
+  detailFrom(first,base,width){
+    this.limbs??=[];
+    this.limbs.length=first*4;
+    for(let i=first;i<this.wind.length;i++)this.limbs.push(base.x,base.y,base.z,width);
+  }
   point(p,n,c,cell,u,t,w=0) {
     this.xyz.push(p.x,p.y,p.z);
     this.normals.push(n.x,n.y,n.z);
@@ -217,6 +231,11 @@ class Plant {
       ['position',this.xyz,3],['normal',this.normals,3],['color',this.rgb,3],
       ['uv',this.uv,2],['sway',this.wind,1]
     ]) g.setAttribute(key,new THREE.Float32BufferAttribute(data,size));
+    if(this.limbs){
+      const limb=new Float32Array(this.wind.length*4);
+      this.limbs.forEach((v,i)=>{limb[i]=v;});
+      g.setAttribute('limb',new THREE.BufferAttribute(limb,4));
+    }
     g.setIndex(this.indices);
     return g;
   }
@@ -294,10 +313,12 @@ function tree(R,mobile,blossom=false) {
       // The secondary twigs break up the perimeter of each bough.
       for(const side of [-1,1]){
         const a=angle+side*1.14;
+        const first=p.wind.length;
         const bud=tip.clone().add(offset(a,1.58,.44+side*.4));
         p.branch([bend,bud],.10,.027,0x665339,3);
         for(let j=0;j<4;j++)p.frond(bud,a+j*1.75,1.25+.21*j,.75+.37*j,1.05,1.45,
           blossom?0xe796b5:j>1?0x81ae3d:0x538339,4,2,.11,.15);
+        p.detailFrom(first,bend,.19+.03*side);
       }
     }
     const count=mobile?8:12;
@@ -336,7 +357,79 @@ function flowers(R) {
 function grass(){
   const p=new Plant();
   for(let i=0;i<3;i++)
-    p.frond(v(0,-.06,0),i*TAU/3,.1,.59,0,1.18,0xaedc4d,5,1,0,.05);
+    p.frond(v(0,-.11,0),i*TAU/3,.33,.62+i*.07,0,1.62,0xb6db60,5,1,0,.091);
+  return p.geometry();
+}
+
+// Each tapered blade has a dark, fixed foot, a coloured bend and a light
+// flexible tip. Its two lower triangles and one tip read from above as well
+// as from the side. The solid white texel avoids ragged edges close up.
+function blade(p,base,a,height,reach,width,color,sway) {
+  const across=offset(a+TAU/4,1,0), n=offset(a,.55,1).normalize();
+  const point=(t,side,w,brightness)=>{
+    const b=base.clone().add(offset(a,reach*t*t,height*t*(1.38-.38*t)));
+    b.addScaledVector(across,side*w);
+    return p.point(b,n,tint(color,brightness),0,.5,.5,t*t*sway);
+  };
+  const start=point(0,-1,width*.34,.21);
+  point(0,1,width*.34,.24);
+  point(.51,-1,width*.47,.65);
+  point(.51,1,width*.47,.84);
+  point(1,0,0,1.19);
+  p.indices.push(start,start+1,start+2,start+1,start+3,start+2,start+2,start+3,start+4);
+}
+function blades(mobile){
+  const p=new Plant(),R=rng(1827);
+  for(let i=0;i<(mobile?8:13);i++){
+    const a=2.4*i+R()*.38,r=.24*Math.sqrt(R());
+    blade(p,offset(a,r,-.105),a,.43+R()*.39-r*.54,
+      .085+r*.92+R()*.095,.038+.046*R(),i%4?0xbbdc60:0xf9e382,.059+.059*R());
+  }
+  return p.geometry();
+}
+// A single tapered triangle per long-range blade. Near the player, denser
+// curved leaves share the roots, so crossing the detail boundary never
+// swaps whole clumps or changes the direction they sway.
+function meadowBlades(mobile){
+  const p=new Plant(),R=rng(8415);
+  for(let i=0;i<(mobile?7:11);i++){
+    const a=2.4*i+R()*.43,r=.33*Math.sqrt(R());
+    const base=offset(a,r,-.095),n=offset(a,.55,1).normalize();
+    const side=offset(a+TAU/4,.043+.034*R(),0);
+    const tip=base.clone().add(offset(a,.12+r*.66+.1*R(),.47+.31*R()-.46*r));
+    const c=i%4?0xa9d45a:0xf5df7e;
+    const start=p.point(base.clone().sub(side),n,tint(c,.23),0,.5,.5);
+    p.point(base.clone().add(side),n,tint(c,.33),0,.5,.5);
+    p.point(tip,n,tint(c,1.05),0,.5,.5,.067+.053*R());
+    p.indices.push(start,start+1,start+2);
+  }
+  return p.geometry();
+}
+function rosette(mobile){
+  const p=new Plant(),R=rng(973),count=mobile?9:15;
+  for(let i=0;i<count;i++){
+    const a=i*2.4,t=i/count;
+    blade(p,offset(a,.085,-.055),a,.17+t*.49+.09*R(),
+      .47-.4*t+.13*R(),.135+.11*R(),i%3?0xb7d79d:0xeada89,.026);
+  }
+  return p.geometry();
+}
+function thicket(mobile){
+  const p=new Plant(),R=rng(1019),count=mobile?8:13;
+  for(let i=0;i<count;i++){
+    const t=i/count,a=i*2.4+R()*.35;
+    const color=t<.30?0x3e773e:t<.74?0x6a9c39:0xa7c448;
+    p.frond(offset(a,.12,-.11),a,.75-.48*t+.16*R(),
+      .71+.57*t,.37-.21*t,.65+.34*R(),tint(color,.82+.39*R()),4,2,0,.065);
+  }
+  return p.geometry();
+}
+// Three intersecting sprays replace a whole patch of vegetation in the
+// middle distance. They share the leaf atlas, roots and light with the shrubs.
+function hillsideScrub(){
+  const p=new Plant();
+  for(let i=0;i<3;i++)
+    p.frond(v(0,-.25,0),i*TAU/3,.69,1.26-.16*i,.08,2.25,i?0xaec657:0xc2d469,i===2?4:5,1,0,.096);
   return p.geometry();
 }
 function boulder(R) {
@@ -376,12 +469,14 @@ function conifer(R,mobile,snowCovered=false){
       tint(col,.82+.42*R()),8,2,.22,.085);
     if(!mobile){
       const start=v(.06*t,3+9.76*t,0);
+      const first=p.wind.length;
       if(i%2===0)p.branch([start,start.clone().add(offset(a,.74*length,-.21*length))],.078*(1.-t)+.01,.012,0x725440,3);
       for(const side of [-1,1]){
         const base=start.clone().add(offset(a,length*.44,-.088*length));
         p.frond(base,a+side*.63,.53*length,.09+.4*t,.35*length,.46*length,
           tint(col,1.05+.19*side),8,2,0,.136);
       }
+      p.detailFrom(first,start,.065+.058*length);
     }
   }
   for(let i=0;i<7;i++)
@@ -425,6 +520,20 @@ function stems(flowers) {
   for(let i=0;i<3;i++)
     p.frond(v(0,-.09,0),i*2.4,flowers?.19:.33,flowers?.78:1.73,.14,flowers?1.05:1.53,
       flowers?0xfff8ef:0x9dab48,flowers?9:5,1,0,.07);
+  if(!flowers)for(let i=0;i<3;i++){
+    // Rust-coloured seed spikes break up the bank of narrow reed leaves.
+    const a=2.4*i,h=1.44+.19*i,n=offset(a,.55,1).normalize();
+    const strip=(y0,y1,w,color)=>{
+      const start=p.wind.length;
+      for(const y of [y0,y1])for(const side of [-1,1]){
+        const q=offset(a,.19+.11*y,y).add(offset(a+TAU/4,side*w,0));
+        p.point(q,n,new THREE.Color(color),0,.5,.5,y*.047);
+      }
+      p.indices.push(start,start+1,start+2,start+1,start+3,start+2);
+    };
+    strip(0,h+.34,.012,0xc0bd62);
+    strip(h,h+.29,.045,0x964e29);
+  }
   return p.geometry();
 }
 
@@ -443,6 +552,16 @@ const sightline=`
     return before*(1.-smoothstep(.82*radius,1.35*radius,length(p.xy-aim.xy*p.z)));
   }`;
 
+// Keep the same screen-space mask on leaves and nearby dinosaurs.
+const playerMask=(weight,close=false)=>`
+        if(rexHip.z>0. && vViewPosition.z<rexHip.z+7.5 && abs(cameraPosition.y-viewer.y)<.01){
+          vec3 point=vec3(-vViewPosition.xy,vViewPosition.z);
+          float clear=${weight}*max(coverRex(point,rexHip,rexHead),coverRex(point,rexHip,rexTail));
+          ${close?'clear=max(clear,1.-smoothstep(.75,2.4,point.z));':' '}
+          if(clear>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
+        }
+`;
+
 // Keep both trees at their actual size. The two versions share an anchor,
 // transition window and random offset. Blend AFTER cutting out leaf shapes,
 // so partially faded leaves are never clipped by the texture threshold.
@@ -452,46 +571,138 @@ function foliageMaterial(map,clock,view,ranges,wx,focus,depth=false){
   const mat=depth?new THREE.MeshDepthMaterial({...props,depthPacking:THREE.RGBADepthPacking}):
     new THREE.MeshLambertMaterial({...props,vertexColors:true,transparent:tree,depthWrite:true});
   mat.forceSinglePass=true;
+  if(ranges.x===-2)mat.defines={...mat.defines,FF_BRANCHES:1};
+  if(ranges.x<=-5||ranges.y===-2)mat.defines={...mat.defines,FF_GRASS:1};
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,landUniforms(wx));
     shader.uniforms.breeze=clock;
+    shader.uniforms.treeProjection={get value(){return wx?.projection?.scale??1;}};
+    shader.uniforms.focalPixels={get value(){return wx?.projection?.focal??780;}};
+    shader.uniforms.leftFoot=focus.leftFoot;
+    shader.uniforms.rightFoot=focus.rightFoot;
+    shader.uniforms.grassAnchor=focus.grassAnchor;
+    if(mat.defines?.FF_GRASS){
+      shader.uniforms.grassPress=focus.grassPress;
+      shader.uniforms.pressWindow=focus.pressWindow;
+    }
     shader.uniforms.viewer=view;
     shader.uniforms.fadeRanges={value:ranges};
     shader.vertexShader=`
       uniform vec3 viewer;
       uniform vec4 fadeRanges;
+      uniform float treeProjection;
+      #ifdef FF_BRANCHES
+        uniform float focalPixels;
+        attribute vec4 limb;
+      #endif
       uniform vec2 wxWindDir;
       uniform float wxSpeed;
-      varying vec2 plantXZ;
+      varying vec3 plantWorld;
+      varying float sightMask;
       varying float modelOpacity;
       uniform float breeze; attribute float sway;
+      uniform vec4 leftFoot, rightFoot;
+      uniform vec2 grassAnchor;
+      #ifdef FF_GRASS
+        uniform sampler2D grassPress;
+        uniform vec3 pressWindow;
+      #endif
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 anchor=instanceMatrix[3].xyz;
       float jitter=fract(dot(anchor.xz,vec2(.35267,.14803)));
       float d=distance(viewer.xz,anchor.xz);
       float depthWeight=1.+.21*jitter;
-      float fall=1.-smoothstep(fadeRanges.z,fadeRanges.w,d*depthWeight);
+      bool meadowBlade=fadeRanges.x < -4.5;
+      if(meadowBlade){
+        d=min(d,distance(anchor.xz,grassAnchor));
+        depthWeight=1.+.035*jitter;
+      }
+      // Project each tree's reference crown size into pixels. A small or
+      // far-below tree can give up its branch mesh before a taller neighbour.
+      float branchDist=d;
+      bool adapt=${depth?'true':'projectionMatrix[3][3]<.5'};
+      if(fadeRanges.x>=-2. && adapt){
+        float size=length(instanceMatrix[1].xyz);
+        d/=treeProjection;
+        branchDist=distance(viewer,anchor+vec3(0.,6.*size,0.))/(treeProjection*clamp(size,.45,1.));
+      }
+      float fall=1.-smoothstep(fadeRanges.z,fadeRanges.w,(fadeRanges.x == -2.?branchDist:d)*depthWeight);
+      if(!meadowBlade && fadeRanges.x < -3.5)fall*=smoothstep(.42*fadeRanges.y,.72*fadeRanges.y,d*depthWeight);
       vec3 field=(instanceMatrix * vec4(position,1.)).xyz;
-      plantXZ=field.xz;
+      plantWorld=field.xyz;
+      // Short grasses can stay in front of the toes. Projected branches
+      // may overlap the head even before the animal reaches their trunk.
+      // Only clear plants rooted on the camera side of the animal. When
+      // looking straight down, use fragment depth alone for the canopy.
+      sightMask=(fadeRanges.x < -2.5 && leftFoot.w>0.)?
+        smoothstep(.60,1.45,field.y-min(leftFoot.y,rightFoot.y)):1.;
+      vec2 towardEye=vec2(viewMatrix[0].z,viewMatrix[2].z);
+      float foreground=dot(anchor.xz-grassAnchor,towardEye);
+      sightMask*=mix(smoothstep(0.,.85,foreground),1.,smoothstep(.72,.975,abs(viewMatrix[1].z)));
       float ripple=sin(breeze*1.68 + dot(field.xz,vec2(.34,.48)))
                   + .38 * sin(breeze*3.1 + field.z*1.55);
       // Each instance has a random yaw. Turn the wind into its local frame
       // so neighbouring trees and their shadows sway in the same direction.
       vec2 localWind=vec2(dot(wxWindDir,instanceMatrix[0].xz),dot(wxWindDir,instanceMatrix[2].xz));
       localWind/=max(.001,length(localWind));
+      if(meadowBlade){
+        float along=dot(field.xz,wxWindDir),crossWind=dot(field.xz,vec2(-wxWindDir.y,wxWindDir.x));
+        float gust=sin(.74*along-2.7*breeze+.74*sin(.55*crossWind+.37*breeze));
+        ripple=.47*ripple+.62+.74*gust;
+      }
       ripple*=clamp(.54+.115*wxSpeed,.54,2.4);
       transformed.xz += .75*localWind*sway*ripple;
       transformed.y += .24*sway*ripple;
       if(fadeRanges.x < -2.5) {
+        float contactHeight=position.y;
+        #ifdef FF_GRASS
+          vec2 offsetFromRun=abs(anchor.xz-pressWindow.xy)*pressWindow.z;
+          float border=max(offsetFromRun.x,offsetFromRun.y);
+          if(pressWindow.z>0. && border<.5 && position.y>0. && fall>0.){
+            vec4 trail=texture2D(grassPress,anchor.xz*pressWindow.z);
+            float pressed=smoothstep(.03,.78+.14*jitter,trail.a);
+            // Only bend grass on the same floor as the footfall.
+            pressed*=1.-smoothstep(.89,2.25,abs(anchor.y-trail.b*255.));
+            pressed*=1.-smoothstep(.425,.5,border);
+            vec2 lay=trail.rg*2.-1.;
+            vec2 bend=vec2(dot(lay,instanceMatrix[0].xz),dot(lay,instanceMatrix[2].xz));
+            bend/=max(.001,instanceMatrix[1].y);
+            transformed.xz=mix(transformed.xz,position.xz+bend*(.84*position.y),pressed);
+            transformed.y=mix(transformed.y,position.y*(.16+.09*jitter),pressed);
+            contactHeight*=1.-.84*pressed;
+            #ifdef USE_COLOR
+              vColor.rgb*=mix(vec3(1.),vec3(1.52,.83,.44),pressed);
+            #endif
+          }
+        #endif
+        // The animation supplies two world-space contacts, including lift
+        // during the swing. Only flexible tips move, in both colour and shadow.
+        if(leftFoot.w>0. && d<40. && sway>0. && position.y>0.){
+          vec3 a=field-leftFoot.xyz, b=field-rightFoot.xyz;
+          a.y=anchor.y-leftFoot.y; b.y=anchor.y-rightFoot.y;
+          vec3 delta=dot(a,a)<dot(b,b)?a:b;
+          float push=(1.-smoothstep(.15,1.42,dot(delta,delta)))*smoothstep(0.,.04,sway);
+          vec2 away=delta.xz*inversesqrt(.035+dot(delta.xz,delta.xz));
+          vec2 bend=vec2(dot(away,instanceMatrix[0].xz),dot(away,instanceMatrix[2].xz));
+          transformed.xz+=bend*(.78*push*contactHeight/max(.001,length(instanceMatrix[0].xyz)));
+          transformed.y*=1.-.73*push;
+        }
         // The small ground plants have no second mesh.
         transformed*=fall;
         transformed.y-=.40*(1.-fall);
         modelOpacity=fall>.002?1.:0.;
       }else if(fadeRanges.x<0.){
         modelOpacity=fall;
+        #ifdef FF_BRANCHES
+          if(adapt && limb.w>0.){
+            vec3 hinge=(instanceMatrix*vec4(limb.xyz,1.)).xyz;
+            float pixels=focalPixels*limb.w*length(instanceMatrix[1].xyz)/max(.01,distance(hinge,viewer));
+            modelOpacity*=smoothstep(.68,1.55,pixels);
+          }
+        #endif
       }else{
-        float middle=smoothstep(fadeRanges.x,fadeRanges.y,d*depthWeight);
+        float middle=smoothstep(fadeRanges.x,fadeRanges.y,branchDist*depthWeight);
         float horizon=1.-smoothstep(fadeRanges.z,fadeRanges.w,d*(1.+.055*jitter));
         modelOpacity=middle*horizon;
       }
@@ -499,8 +710,8 @@ function foliageMaterial(map,clock,view,ranges,wx,focus,depth=false){
       #include <project_vertex>
       // Resolve the coarse crown behind the detailed leaves during the
       // blend, without moving the projected silhouette by a single pixel.
-      if(fadeRanges.x>0. && modelOpacity<1. && d<fadeRanges.y && gl_Position.w>0. && projectionMatrix[1].z==0.){
-        float shift=12.*(1.-smoothstep(.76*fadeRanges.y,fadeRanges.y,d*depthWeight));
+      if(fadeRanges.x>0. && modelOpacity<1. && branchDist<fadeRanges.y && gl_Position.w>0. && projectionMatrix[1].z==0.){
+        float shift=12.*(1.-smoothstep(.76*fadeRanges.y,fadeRanges.y,branchDist*depthWeight));
         gl_Position.z+=projectionMatrix[3].z*(-shift)/(gl_Position.w+shift);
       }
       if(modelOpacity<.001)gl_Position=vec4(3.,3.,3.,1.);
@@ -514,21 +725,18 @@ function foliageMaterial(map,clock,view,ranges,wx,focus,depth=false){
         if(modelOpacity<1. && modelOpacity<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;`);
     }else{
       Object.assign(shader.uniforms,focus);
-      shader.fragmentShader=landWeather+sightline+'\nvarying vec2 plantXZ;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+      Object.assign(shader.uniforms,wx?.voxelLight?.uniforms);
+      shader.fragmentShader=landWeather+(wx?.voxelLight?voxelLightGLSL:'')+sightline+'\nvarying vec3 plantWorld; varying float sightMask;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
         #include <alphatest_fragment>
-        if(rexHip.z>0. && vViewPosition.z<rexHip.z+7.5 && abs(cameraPosition.y-viewer.y)<.01){
-          vec3 point=vec3(-vViewPosition.xy,vViewPosition.z);
-          float clear=max(coverRex(point,rexHip,rexHead),coverRex(point,rexHip,rexTail));
-          // Use one stable pattern for all the overlapping leaves in a pixel.
-          if(clear>fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
-        }`).replace('#include <normal_fragment_begin>',`
+        ${playerMask('sightMask')}`).replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
         if(!gl_FrontFacing) normal *= -1.;`).replace('#include <opaque_fragment>',`
-        float rain=stormAt(plantXZ);
+        float rain=stormAt(plantWorld.xz);
         float transmitted=mix(.035,1.,wxDay)*(1.-.56*rain);
         if(vMapUv.y < .75 && vMapUv.y > .5 && vMapUv.x > .5 && vMapUv.x < .75) outgoingLight += diffuseColor.rgb*.31*transmitted;
         if(vMapUv.y < .5 && vMapUv.y > .25 && vMapUv.x > .25 && vMapUv.x < .5) outgoingLight += diffuseColor.rgb*.48*transmitted;
-        outgoingLight*=landLight(plantXZ,rain)*(1.-.14*rain);
+        outgoingLight*=landLight(plantWorld.xz,rain)*(1.-.14*rain);
+        ${wx?.voxelLight?'outgoingLight=applyVoxelLight(outgoingLight,diffuseColor.rgb,plantWorld);':''}
         diffuseColor.a=modelOpacity;
         #include <opaque_fragment>`);
     }
@@ -575,14 +783,28 @@ class Plants {
   }
   pose({item,i}){
     const {x,y,z,angle,size}=item;
-    const scale=y>item.minY?size:.00001;
-    const a=cos(angle)*scale,b=sin(angle)*scale;
     const matrix=this.mesh.instanceMatrix.array, j=i*16;
-    matrix[j]=a;matrix[j+2]=-b;matrix[j+5]=scale;matrix[j+8]=b;matrix[j+10]=a;
-    matrix[j+12]=x;matrix[j+13]=y;matrix[j+14]=z;matrix[j+15]=1;
+    const visible=y>item.minY&&!item.submerged;
+    if(item.down&&visible&&(!item.down.tree||this.name===item.name)){
+      fallenPose(item,matrix,j);
+    }else{
+      // Reused slots can contain a tilted trunk. Clear off-axis terms too.
+      const stump=this.name==='Snapped wood';
+      const scale=visible&&(!item.down||stump)?size:.00001;
+      const a=cos(angle)*scale,b=sin(angle)*scale;
+      matrix[j+1]=matrix[j+4]=matrix[j+6]=matrix[j+9]=0;
+      matrix[j]=a;matrix[j+2]=-b;matrix[j+5]=scale;matrix[j+8]=b;matrix[j+10]=a;
+      matrix[j+12]=x;matrix[j+13]=y;matrix[j+14]=z;matrix[j+15]=1;
+    }
     this.lo=min(this.lo,i);this.hi=max(this.hi,i+1);
   }
   remove(i){
+    // Graphics changes can recycle the moving branch slot while paused.
+    // Replacements sharing this root must start at the resting angle.
+    const item=this.members[i].item;
+    if(item.down&&this.name===item.name){
+      item.down.tilt=item.down.end;item.down.progress=1;
+    }
     const last=this.members.pop();
     this.mesh.count--;
     if(i===last.i)return;
@@ -603,19 +825,34 @@ class Plants {
   }
 }
 
-function areaSeed(seed,x,z){
-  let a=(seed|0)^Math.imul(x,0x1f123bb5)^Math.imul(z,0x5f356495);
-  a=Math.imul(a^(a>>>16),0x7feb352d);a=Math.imul(a^(a>>>15),0x846ca68b);
-  return a^(a>>>16);
-}
 
-export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gentleRivers,mobile=false,detail:quality=profile(mobile),wx}={}) {
+export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gentleRivers,mobile=false,detail:quality=profile(mobile),wx,hydro,damage=brokenPlants(),impact=()=>{}}={}) {
   const group=new THREE.Group(), clock={value:0}, view={value:new THREE.Vector3()};
-  const focus={rexHip:{value:new THREE.Vector4()},rexHead:{value:new THREE.Vector4()},rexTail:{value:new THREE.Vector4()}};
+  const focus={rexHip:{value:new THREE.Vector4()},rexHead:{value:new THREE.Vector4()},rexTail:{value:new THREE.Vector4()},
+    leftFoot:{value:new THREE.Vector4(0,0,0,0)},rightFoot:{value:new THREE.Vector4(0,0,0,0)}};
+  focus.grassAnchor={value:new THREE.Vector2()};
+  const trail=createGrassTrail(mobile);
+  Object.assign(focus,trail.uniforms);
+  // Large walkers can cross between the follow camera and the T. rex.
+  // Use the same silhouette as the foliage, with no change in Explorer.
+  function keepPlayerVisible(material){
+    material.onBeforeCompile=shader=>{
+      const {rexHip,rexHead,rexTail}=focus;
+      Object.assign(shader.uniforms,{rexHip,rexHead,rexTail,viewer:view});
+      shader.fragmentShader=sightline+'\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+        #include <alphatest_fragment>
+        ${playerMask('1.',true)}`);
+    };
+  }
   let rex=null,heading=0;
-  function focusRex(position,rotationY=0){
+  function focusRex(position,rotationY=0,legs=null){
     rex=position;heading=-rotationY;
     if(!rex)focus.rexHip.value.z=0;
+    if(!rex||!legs){focus.leftFoot.value.w=0;return;}
+    for(let i=0;i<2;i++){
+      const p=legs[i], foot=i?focus.rightFoot:focus.leftFoot;
+      foot.value.set(p.x+.27*cos(p.a),p.y,p.z+.27*sin(p.a),1);
+    }
   }
   const local=new THREE.Vector3();
   function projectRex(camera){
@@ -642,11 +879,33 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
     return both;
   }
   const hi=pair(-2,-1,.64*near,near), lo=pair(.64*near,near,far*.71,far);
-  const shrubMat=pair(-3,-1,.69*low,low), grassMat=pair(-3,-1,.63*low,.92*low);
+  const shrubMat=pair(-3,-1,.69*low,low), grassMat=pair(-3,-2,.63*low,.92*low);
+  const bladeRange=q=>max(0,min(100,q.blades??(mobile?32:55)));
+  let bladeRadius=bladeRange(quality);
+  const fineReach=()=>min(mobile?16:24,bladeRadius);
+  const closeMat=pair(-5,-1,.81*bladeRadius,bladeRadius);
+  const fineMat=pair(-6,-1,.70*fineReach(),fineReach());
   const rockMat=pair(-3,-1,.76*low,low);
   const ledges=pair(-3,-1,118,166);
+  const scrubReach=()=>min(mobile?168:280,low*2.35);
+  const hills=pair(-4,low,.72*scrubReach(),scrubReach());
   function woody(key,model){
     const proxy=createCrown(key,Plant);
+    const limb=model.attributes.limb;
+    if(!limb)model.setAttribute('limb',new THREE.BufferAttribute(new Float32Array(model.attributes.position.count*4),4));
+    // Lengthen the clear trunk on both models. Lift the conifer's whole
+    // crown, including its profile card, while keeping the foot buried.
+    const pine=key==='pine'||key==='spruce';
+    const lift=pine?3.5:key==='canopy'||key==='blossom'?1.65:0;
+    if(lift)for(const geometry of [model,proxy]){
+      const p=geometry.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const y=p.getY(i);
+        const part=pine?(y>-.9?1:0):min(1,max(0,y/4));
+        p.setY(i,y+part*lift);
+        if(geometry===model&&limb&&limb.getW(i)>0)limb.setY(i,limb.getY(i)+lift);
+      }
+    }
     meshSets[key]=new Plants(group,key,model,...hi,true);
     distant[key]=new Plants(group,key+' crown',proxy,...lo,false);
   }
@@ -661,7 +920,8 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
   woody('mangrove',umbrella(models1,mobile,true));
   const detail={
     banana:shrub(models,true), fern:shrub(models,false), blooms:flowers(models),
-    rock:boulder(models),grass:grass(),reed:stems(false),wildflower:stems(true),cactus:cactus()
+    rock:boulder(models),grass:grass(),reed:stems(false),wildflower:stems(true),cactus:cactus(),
+    thicket:thicket(mobile),rosette:rosette(mobile)
   };
   for(const [name,geometry] of Object.entries(detail)){
     const short=name==='grass'||name==='wildflower',big=name==='rock'||name==='cactus';
@@ -670,10 +930,20 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
   }
   meshSets.scrub=new Plants(group,'Cliff ferns',detail.fern,...ledges,!mobile);
   meshSets.stone=new Plants(group,'Mossy ledges',detail.rock,...ledges,!mobile);
+  meshSets.blades=new Plants(group,'Meadow blades',meadowBlades(mobile),...closeMat,false);
+  meshSets.fineBlades=new Plants(group,'Fine meadow blades',blades(mobile),...fineMat,false);
+  meshSets.hills=new Plants(group,'Hillside scrub',hillsideScrub(),...hills,false);
+  // Splintered stump, seen only up close. Share the broken tree's root.
+  const stub=new Plant();
+  stub.branch([v(0,-.8,0),v(0,1.02,0)],.59,.48,0x714527,7);
+  stub.branch([v(0,1.02,0),v(0,1.06,0)],.49,.001,0xf1ba71,7,0);
+  for(let i=0;i<6;i++)stub.branch([offset(i*2.4,.34,.92),offset(i*2.4,.44,1.24+.29*sin(i*3.4))],.15,.014,0xd79952,4,0);
+  meshSets.stump=new Plants(group,'Snapped wood',stub.geometry(),...rockMat,true);
   const all=[...Object.values(meshSets),...Object.values(distant)];
   const canopies=new Map();
   const minimum={rock:-.86,mangrove:-1.35,reed:-.55};
   const SIDE=32, HALF=SIDE*.5;
+  const breaks=createBreakage(terrain,damage,impact,meshSets.stump,SIDE);
   // The natural arch can have two floors above the same (x,z). Its original
   // roof determines species placement even when the edited roof moves.
   const natural=createField(seed,gentleRivers);
@@ -681,17 +951,8 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
     if((abs(x-17)<23&&abs(z+30)<12)||terrain.hasEdits?.(x,z))return terrain.height(x,z);
     return h;
   }
-  function clearing(x,z) {
-    return z>8&&z<38&&x>-26&&x<3.6 || z>=38&&z<48&&abs(x)<9 ||
-      z>24&&z<42&&x>=3.6&&x<.58*(43-z) || abs(x+19)<5.4&&z<-23&&z>-36;
-  }
-  // Keep the published seed's wildflower valley open all the way from
-  // the lookout to the glade. Vary its edge to avoid a circular clearing.
-  function glade(x,z){
-    if(seed!==7321||abs(x+906)>53||abs(z-367)>53)return 0;
-    const r=Math.hypot(x+906,z-367)+2.9*sin(.29*x)+2.7*cos(.35*z);
-    return max(0,min(1,(43-r)*.073));
-  }
+  const treeAt=woodland(natural,seed);
+  const glade=(x,z)=>flowerGlade(seed,x,z);
   function candidate(x,z){
     const q=terrain.sample(x,z);
     const h=(abs(x-17)<23&&abs(z+30)<12)?natural.height(x,z):q.h;
@@ -710,47 +971,49 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
     tintColor.multiplyScalar(.84+.38*R());
     const minY=minimum[name]??.22;
     const y=ground(x,z,h)+sink;
-    return {name,x,y,z,size,angle,tintColor,sink,minY};
+    const item={name,x,y,z,size,angle,tintColor,sink,minY};
+    breaks.restore(item);
+    return item;
+  }
+  // A few low saplings and shrubs graze the shoulders of Meadow Run.
+  // Keep the middle of the glade open so the families are visible ahead.
+  function meadowEdge(cx,cz,trees,add){
+    if(seed!==7321||cx<-29||cx>-26||cz<9||cz>12)return;
+    const R=rng(areaSeed(seed^(trees?41892:6755),cx,cz));
+    const layout=trees?
+      [[12,1.40,.31],[26,-1.34,.27],[40,1.17,.37],[57,-1.23,.31],[66,1.15,.29]]:
+      [[5.2,-1.1,1.34],[6.3,.57,1.16],[11.3,1.9,.94],[15.4,-1.4,1.43],[16.4,-.23,.97],
+       [22,1.67,1.1],[27,-.8,1.3],[32.5,.4,1.32],[34,1.49,.91],[43,-1.15,1.31],[52,1.12,1.6]];
+    for(const [d,side,size] of layout){
+      const x=-896+sin(.68)*d+cos(.68)*side,z=383-cos(.68)*d+sin(.68)*side;
+      if(Math.floor(x/SIDE)!==cx||Math.floor(z/SIDE)!==cz)continue;
+      const h=terrain.sample(x,z).h;
+      if(h<1.1)continue;
+      const name=trees?(d===26||d===57?'blossom':'canopy'):side<0?'thicket':'fern';
+      add(itemAt(R,name,x,z,size,h,R()*TAU,d===12?0xffef8b:0xffffde));
+    }
   }
   function generateTrees(cx,cz){
     const list=[],salt=areaSeed(seed,cx,cz);
-    // Each candidate has its own stream. Rejecting a tree on one cliff
-    // cannot alter another tree's position after an edit or a return trip.
-    for(let i=0;i<(mobile?30:37);i++){
-      const R=rng(areaSeed(salt,i,31));
-      const x=SIDE*(cx+R()),z=SIDE*(cz+R());
-      if(clearing(x,z))continue;
-      // Leave space for the rex's circuit and the view from the beach.
-      if(Math.hypot((x-27)/12,(z-35.8)/10.5)<1||(x>19&&x<31&&z>42&&z<53))continue;
-      const {q,h}=candidate(x,z);
-      if(h<-1.2)continue;
-      const {temp,dry,ash,high,snow,swamp,pink}=q;
-      const local=.69+.23*sin(x*.203+z*.13)+.18*cos(z*.31-x*.095)+.1*cos(x*.7);
-      const forest=q.home*local+(1-q.home)*q.forest;
-      const mangrove=swamp>.29&&h<2.5&&R()<swamp+.15;
-      if(!mangrove&&h<.67)continue;
-      const chance=mangrove?.62:forest*(1-.79*snow)*(1-.9*ash)*(1-.8*dry);
-      if(R()>chance*(1.-glade(x,z)))continue;
-      const slope=steepness(x,z,h);
-      if(slope>1.47)continue;
-      let name='canopy', color=0xffffff;
-      let size=(.71+.56*R())*(1-.49*high)*(1-.19*snow)*max(.58,1-.013*h*q.home);
-      if(mangrove)name='mangrove';
-      else if(temp<.32+R()*.085||high>.4){
-        name=snow>.23&&R()<snow*1.25?'spruce':'pine';
-        size*=1.09;
-      }else if(dry>.27+.22*R()){
-        name='acacia';size*=.86;
-      }else if(R()<pink*.98){
-        name='blossom';size*=.9;
-      }else if(q.home>.6||temp>.645+R()*.08){
-        name=(h<3.6||R()<.21)?'palm':R()<.3?'cycad':'canopy';
-        if(name==='cycad')size*=.68;
-      }else{
-        color=R()<.17?0xffbe6f:0xe9ffcd;
-        size*=1.13;
+    function plant(tree,anchor){
+      const {x,z,h,size,name,color,angle,tintSeed,rank}=tree;
+      const item=itemAt(rng(tintSeed),name,x,z,size,h,angle,color);
+      // A companion never survives the slider without its anchor.
+      item.rank=max(rank,anchor.rank);
+      list.push(item);
+    }
+    for(let i=0;i<SIDE;i+=spacing)for(let j=0;j<SIDE;j+=spacing){
+      const X=SIDE*cx+i,Z=SIDE*cz+j;
+      const anchor=treeAt(X,Z);
+      if(!anchor)continue;
+      plant(anchor,anchor);
+      const other=treeAt(X,Z,1);
+      const separate=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2>8;
+      if(other&&separate(anchor,other))plant(other,anchor);
+      if(!mobile&&(anchor.tintSeed&3)===0){
+        const third=treeAt(X,Z,2);
+        if(third&&separate(third,anchor)&&(!other||separate(third,other)))plant(third,anchor);
       }
-      list.push(itemAt(R,name,x,z,size,h,R()*TAU,color));
     }
     // Pockets of smaller trees and wind-shaped crowns above the lagoon.
     if(abs(cx+.5)<2&&cz>=-2&&cz<0){
@@ -771,18 +1034,35 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
         ['palm',14,29,.87,3.8],['cycad',-10.9,34,.72,.24],['cycad',7.9,36,.57,1.4]
       ])list.push(itemAt(R,name,x,z,size,terrain.sample(x,z).h,angle));
     }
+    // Young trees have matching branch and silhouette models but no distant
+    // forest volume. Keep their distribution separate from the mature stands.
+    const sap=rng(salt^0x39b178ae);
+    for(let i=0;i<4;i++){
+      const x=SIDE*(cx+sap()),z=SIDE*(cz+sap());
+      if(clearing(x,z)||glade(x,z)>.16||x*x+z*z<61*61)continue;
+      const {q,h}=candidate(x,z);
+      if(h<1.4||q.ash>.32||q.snow>.54||sap()>.30+.52*q.forest||steepness(x,z,h)>.65)continue;
+      const name=q.temp<.36||q.high>.38?'pine':q.dry>.37?'acacia':q.pink>.35?'blossom':q.temp>.68?'cycad':'canopy';
+      const size=(.26+.12*sap())*(name==='acacia'?1.5:name==='pine'?.85:1);
+      list.push(itemAt(sap,name,x,z,size,h,sap()*TAU,0xfaffc4));
+    }
+    meadowEdge(cx,cz,true,item=>list.push(item));
     // Independent ranks leave the planting streams untouched, including the
     // hand-placed palms and the extra trees on the cliffs above the lagoon.
-    for(const item of list)item.rank=(areaSeed(seed^0x9e3779b9,Math.floor(item.x*16),Math.floor(item.z*16))>>>0)%100;
+    for(const item of list)item.rank??=(areaSeed(seed^0x9e3779b9,Math.floor(item.x*16),Math.floor(item.z*16))>>>0)%100;
     const cell={list,farEntries:[]};
     plantTrees(cell);
     return cell;
+  }
+  function addDetail(item,entries){
+    meshSets[item.name].add(item,entries);
+    if(item.down)meshSets.stump.add(item,entries);
   }
   function plantTrees({list,farEntries,nearEntries}){
     for(const item of list){
       if(item.rank>=treeDensity)continue;
       distant[item.name].add(item,farEntries);
-      if(nearEntries)meshSets[item.name].add(item,nearEntries);
+      if(nearEntries)addDetail(item,nearEntries);
     }
   }
 
@@ -800,44 +1080,87 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
     }
   }
 
+  // Both layers follow the same windrows. Vary their size, colour and
+  // abundance together, without restarting a pattern at a tile boundary.
+  const phase=grassPhase(seed);
+  function vigour(x,z){
+    return .52+.21*sin(.33*x+.14*z+phase+sin(.51*z))
+      +.17*cos(.68*z-.47*x-phase)+.10*sin(1.59*x+.41*z);
+  }
+  function grassColor(q,f){
+    if(q.dry>.26)return f<.5?0xffbe80:0xffdd9b;
+    if(q.high>.4||q.temp<.34)return f<.5?0x9fc9cb:0xd9edc9;
+    if(q.swamp>.31)return 0xb5e2bd;
+    return f<.27?0xffe491:f<.48?0xeefbb7:f<.69?0xc7f6bf:0x9eecd8;
+  }
+  // Classify small patches of rock once instead of paying for slope
+  // samples on each blade. A shared world grid keeps both layers aligned.
+  const grade=new Uint8Array(16*16),testPoint={};
+  function soil(cx,cz,count){
+    grade.fill(0);
+    const ox=cx*count,oz=cz*count;
+    return (x,z)=>{
+      const i=Math.floor(x/2),j=Math.floor(z/2),k=(j-oz)*count+(i-ox);
+      if(!grade[k]){
+        const a=i*2,b=j*2;
+        const diagonal=natural.sample(a,b,testPoint).h-natural.sample(a+2,b+2,testPoint).h;
+        const cross=natural.sample(a+2,b,testPoint).h-natural.sample(a,b+2,testPoint).h;
+        grade[k]=diagonal*diagonal+cross*cross>9?2:1;
+      }
+      return grade[k]===1;
+    };
+  }
   function generateUndergrowth(cx,cz,entries){
+    meadowEdge(cx,cz,false,item=>meshSets[item.name].add(item,entries));
     const R=rng(areaSeed(seed^0x7f4914cf,cx,cz));
+    const suited=soil(cx,cz,16);
     const plant=(name,x,z,size,h,color=0xffffff,angle=R()*TAU,sink=0)=>
       meshSets[name].add(itemAt(R,name,x,z,size,h,angle,color,sink),entries);
-    for(let i=0;i<(mobile?57:104);i++){
+    for(let i=0;i<(mobile?68:132);i++){
       const x=SIDE*(cx+R()),z=SIDE*(cz+R());
       if(clearing(x,z))continue;
       const {q,h}=candidate(x,z);
-      if(h<-.76)continue;
+      if(h<-.76||!suited(x,z))continue;
       const k=R(),size=.51+.85*R();
       if(q.swamp>.29&&h<1.6&&R()<q.swamp){
-        plant('reed',x,z,.69+.57*R(),h);
+        plant('reed',x,z,.48+.41*R(),h);
         continue;
       }
       if(q.dry>.58&&h>1.8&&k<.063*q.dry) {
         plant('cactus',x,z,size,h);
         continue;
       }
-      if(h<1.8||q.ash>.41||q.snow>.43||k<.13||q.dry>.55){
+      if(h>1.3&&max(q.dry,q.high)>.43&&q.snow<.67&&k<.41){
+        const alpine=q.high>.43;
+        plant('rosette',x,z,size*(alpine?.71:1.04),h,alpine?0x95d3ff:0xf5c38e);
+        if(alpine&&R()<.28)plant('wildflower',x,z,.58*size,h,0xc3acff);
+        continue;
+      }
+      if(h<1.47||q.ash>.41||q.snow>.43||k<.13||q.dry>.55){
         if(R()<.46){
           const color=q.snow>.43?0xffffff:q.ash>.41?0x968991:q.dry>.5?0xffa688:0xefefde;
           plant('rock',x,z,.24+pow(R(),2)*1.8,h,color);
         }
         continue;
       }
-      if(R()>(q.forest+.26)*(1.-.94*glade(x,z)))continue;
-      const name=q.temp>.65&&q.dry<.29?(k<.35?'banana':k<.5?'blooms':'fern'):'fern';
-      plant(name,x,z,(name==='banana'?1.5:.85)*size,h,q.dry>.27?0xffce81:0xf7ffdf);
+      const f=vigour(x,z);
+      if(R()>(.35+.47*q.forest+.46*f)*(1.-.94*glade(x,z)))continue;
+      const tropical=q.temp>.65&&q.dry<.29;
+      const name=tropical&&k<.29?'banana':tropical&&k<.44?'blooms':
+        k<.66&&f>.32?'thicket':'fern';
+      const color=q.dry>.27?0xffce81:q.temp<.37?0xb7e6db:f>.68?0xc4f6df:0xf7ffdf;
+      plant(name,x,z,(name==='banana'?1.08:.64+.33*f)*size,h,color);
     }
-    const blades=mobile?212:436;
-    for(let i=0;i<blades;i++){
+    const tufts=mobile?300:616;
+    for(let i=0;i<tufts;i++){
       const x=SIDE*(cx+R()),z=SIDE*(cz+R());
       const {q,h}=candidate(x,z);
-      if(h<.84||R()<max(q.ash,q.snow,q.dry*.78))continue;
-      const wild=q.temp<.7&&q.dry<.43&&R()<.24*(1.04-q.forest);
-      const color=wild?[0xffe256,0xff85cb,0xe3bcff,0xffffff][Math.floor(R()*4)]:
-        q.dry>.25?0xffb274:q.temp<.33?0xb7d4cb:0xf3ffd9;
-      plant(wild?'wildflower':'grass',x,z,.53+.66*R(),h,color);
+      if(h<.68||R()<max(q.ash,q.snow,q.dry*.78)||!suited(x,z))continue;
+      const f=vigour(x,z);
+      const wild=q.temp<.76&&q.dry<.43&&R()<.045+.15*(1.-q.forest)+.13*q.pink;
+      const color=wild?[0xffdb46,0xff87a2,0xd1a2ff,0xfff3cf][min(3,Math.floor(f*4))]:grassColor(q,f);
+      const scale=(.57+.81*f+.34*R())*(1.-.44*q.high-.18*q.dry);
+      plant(wild?'wildflower':'grass',x,z,wild?.58+.48*R():scale,h,color);
     }
     // Sow drifts of matching flowers and taller grasses amongst the ferns.
     const verge=glade(cx*SIDE+HALF,cz*SIDE+HALF)>0||abs(cx*SIDE+HALF+906)<61&&abs(cz*SIDE+HALF-367)<61;
@@ -872,6 +1195,14 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
         place('blooms',side*2.16,40.65,1.78);
         place('banana',side*3.47,39.53,1.19);
         place('fern',side*1.56,40.24,.81);
+        // A low leafy border frames the path without meeting in the middle.
+        place('thicket',side*1.76,41.05,.82);
+        place('thicket',side*2.68,40.19,1.04);
+        for(let i=0;i<13;i++){
+          const x=side*(.78+1.93*U()),z=39.3+2.35*U();
+          plant('wildflower',x,z,.46+.45*U(),terrain.sample(x,z).h,
+            i%3===0?0xffac7d:i%3===1?0xffdb4b:0xfff2d4);
+        }
       }
       for(let i=0;i<640;i++){
         const x=U()*30-17,z=27+U()*19;
@@ -946,9 +1277,99 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
   // each individual plant to the camera, with generous padding before release.
   const pad=SIDE*.71+13;
   const inGarden=(cx,cz,d)=>d<166+pad&&abs(cx+.5)<2&&cz>=-2&&cz<0;
-  let lastX=Infinity,lastZ=Infinity,queue=[],ready=false;
+  let lastX=Infinity,lastZ=Infinity,queue=[],ready=false,branchReach=near;
   function drop(entries){
     for(const ref of entries)ref.batch.remove(ref.i);
+  }
+
+  // Keep the chase camera and the dinosaur inside the dense area even
+  // when zooming out. The two draws share a seeded 8 m grid of roots.
+  const meadow=new Map();
+  let grassX=Infinity,grassZ=Infinity,heroX=Infinity,heroZ=Infinity,waterChecked=-Infinity;
+  function refineMeadow(c,nearby){
+    if(nearby&&!c.fineEntries){
+      const list=c.fineEntries=[];
+      for(const ref of c.lowEntries){
+        meshSets.fineBlades.add(ref.item,list);
+        ref.fine=list[list.length-1];
+      }
+    }else if(!nearby&&c.fineEntries){
+      drop(c.fineEntries);
+      c.fineEntries=null;
+      for(const ref of c.lowEntries)ref.fine=null;
+    }
+  }
+  function fillMeadow(x,z,gx,gz){
+    grassX=x;grassZ=z;heroX=gx;heroZ=gz;
+    const radius=bladeRadius+9,fine=fineReach()+9; // cell half diagonal plus travel
+    const distance=(u,v)=>min(Math.hypot(u-x,v-z),Math.hypot(u-gx,v-gz));
+    for(const [key,c] of meadow){
+      const d=distance(c.x,c.z);
+      refineMeadow(c,bladeRadius>0&&d<=fine);
+      if(bladeRadius>0&&d<=radius+2)continue;
+      drop(c.lowEntries);meadow.delete(key);
+    }
+    if(!bladeRadius)return;
+    const n=mobile?8:11;
+    function around(u0,v0){
+      for(let i=Math.floor((u0-radius)/8);i<=Math.floor((u0+radius)/8);i++)
+      for(let j=Math.floor((v0-radius)/8);j<=Math.floor((v0+radius)/8);j++){
+        const key=i+','+j,cx=i*8+4,cz=j*8+4;
+        if(meadow.has(key)||Math.hypot(u0-cx,v0-cz)>radius)continue;
+        const entries=[],R=rng(areaSeed(seed^0x50729ca1,i,j));
+        const suited=soil(i,j,4);
+        const c={x:cx,z:cz,lowEntries:entries};
+        meadow.set(key,c);
+        for(let u=0;u<n;u++)for(let w=0;w<n;w++){
+          const X=8*(i+(u+R())/n),Z=8*(j+(w+R())/n);
+          const {q,h}=candidate(X,Z);
+          if(h<.59||R()<max(q.snow,q.ash,q.dry*.85,q.high*.42)||!suited(X,Z))continue;
+          const f=vigour(X,Z);
+          const scale=(.54+.81*f+.34*R())*(1.-.33*q.dry-.26*q.high);
+          const item=itemAt(R,'blades',X,Z,scale,h,R()*TAU,grassColor(q,f));
+          meshSets.blades.add(item,entries);
+        }
+        refineMeadow(c,distance(cx,cz)<=fine);
+      }
+    }
+    around(x,z);
+    if(x!==gx||z!==gz)around(gx,gz);
+  }
+
+  // Only test the roots where water is simulated. A pour on high ground
+  // submerges grasses too, while the bank reeds and rock stay visible.
+  // Ask about the opening at the root so water UNDER a bridge is ignored.
+  function floodCover(cells,p,pad,layer='lowEntries'){
+    const x1=p.minX+p.nx*p.step,z1=p.minZ+p.nz*p.step;
+    for(const c of cells.values()){
+      if(!c[layer]||c.x+pad<p.minX||c.x-pad>x1||c.z+pad<p.minZ||c.z-pad>z1)continue;
+      for(const ref of c[layer]){
+        const {item}=ref,{x,y,z}=item;
+        if(x<p.minX||x>=x1||z<p.minZ||z>=z1||item.name==='reed'||item.name==='rock')continue;
+        const water=hydro.waterAt(x,y+.22,z);
+        const wet=!!water&&water.level>y+.22;
+        if(!!item.submerged!==wet){
+          item.submerged=wet;
+          ref.batch.pose(ref);
+          if(ref.fine)ref.fine.batch.pose(ref.fine);
+        }
+      }
+    }
+  }
+  function distantScrub(cx,cz,list){
+    const R=rng(areaSeed(seed^0x219ca60f,cx,cz));
+    const side=mobile?8:12;
+    for(let i=0;i<side;i++)for(let j=0;j<side;j++){
+      const x=SIDE*(cx+(i+R())/side),z=SIDE*(cz+(j+R())/side);
+      const f=vigour(x,z);
+      if(f<.24||clearing(x,z))continue;
+      const {q,h}=candidate(x,z);
+      if(h<1.38||max(q.snow,q.dry*.73,q.ash,q.high*.47)>R())continue;
+      if(steepness(x,z,h)>.85)continue;
+      const scale=(.48+.65*f+.40*R())*(1.-.33*q.high-.19*q.dry);
+      const item=itemAt(R,'hills',x,z,scale,h,R()*TAU,grassColor(q,f));
+      meshSets.hills.add(item,list);
+    }
   }
   function load({cx,cz,d,key}){
     let cell=canopies.get(key);
@@ -957,9 +1378,9 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
       cell.x=cx*SIDE+HALF;cell.z=cz*SIDE+HALF;
       canopies.set(key,cell);
     }
-    if(d<=near+pad&&!cell.nearEntries){
+    if(d<=branchReach+pad&&!cell.nearEntries){
       cell.nearEntries=[];
-      for(const {item} of cell.farEntries)meshSets[item.name].add(item,cell.nearEntries);
+      for(const {item} of cell.farEntries)addDetail(item,cell.nearEntries);
     }
     if(inGarden(cx,cz,d)&&!cell.cliffs){
       cell.cliffs=[];
@@ -970,6 +1391,10 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
       generateUndergrowth(cx,cz,cell.lowEntries);
       adjustDrifts(cell);
     }
+    if(d<=scrubReach()+pad&&!cell.scrub){
+      cell.scrub=[];
+      distantScrub(cx,cz,cell.scrub);
+    }
   }
   function refill(x,z){
     const instant=!ready||Math.hypot(lastX-x,lastZ-z)>80;
@@ -978,7 +1403,8 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
       const d=Math.hypot(x-c.x,z-c.z);
       if(c.lowEntries&&d>low+pad+10){drop(c.lowEntries);c.lowEntries=c.driftStarts=null;}
       else if(c.lowEntries)adjustDrifts(c);
-      if(c.nearEntries&&d>near+pad+10){drop(c.nearEntries);c.nearEntries=null;}
+      if(c.scrub&&d>scrubReach()+pad+10){drop(c.scrub);c.scrub=null;}
+      if(c.nearEntries&&d>branchReach+pad+10){drop(c.nearEntries);c.nearEntries=null;}
       if(c.cliffs&&d>166+pad+10){drop(c.cliffs);c.cliffs=null;}
       if(d>far+pad+10){drop(c.farEntries);canopies.delete(key);}
     }
@@ -989,7 +1415,7 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
         const d=Math.hypot(cx*SIDE+HALF-x,cz*SIDE+HALF-z);
         if(d>extent)continue;
         const key=cx+','+cz, c=canopies.get(key);
-        if(!c||(!c.nearEntries&&d<=near+pad)||(!c.lowEntries&&d<=low+pad)||(!c.cliffs&&inGarden(cx,cz,d)))
+        if(!c||(!c.nearEntries&&d<=branchReach+pad)||(!c.lowEntries&&d<=low+pad)||(!c.scrub&&d<=scrubReach()+pad)||(!c.cliffs&&inGarden(cx,cz,d)))
           queue.push({cx,cz,d,key});
       }
     queue.sort((a,b)=>b.d-a.d);
@@ -1000,7 +1426,7 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
   // A distant ridge can sit several metres below the full-resolution height
   // field. Plant the tree silhouettes on the triangles actually being drawn.
   // The finest patches, including edited volumes, keep the original roots.
-  const crowns=[...Object.values(distant),...Object.keys(distant).map(name=>meshSets[name])];
+  const crowns=[...Object.values(distant),...Object.keys(distant).map(name=>meshSets[name]),meshSets.hills,meshSets.blades,meshSets.fineBlades];
   const tiles=[];
   let rootX=Infinity,rootZ=Infinity;
   function vertexY(p,t,i){
@@ -1032,6 +1458,7 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
       const matrices=b.mesh.instanceMatrix.array;
       for(let i=0;i<b.members.length;i++){
         const item=b.members[i].item;
+        if(item.down)continue;
         const a=tiles[(Math.floor(item.z/16)-oz)*stride+Math.floor(item.x/16)-ox];
         let y=item.y;
         if(a){
@@ -1063,45 +1490,80 @@ export function createFlora(scene, terrain, {seed=7321,gentleRivers=terrain.gent
     hi.ranges.set(-2,-1,.64*near,near);
     lo.ranges.set(.64*near,near,far*.71,far);
     shrubMat.ranges.set(-3,-1,.69*low,low);
-    grassMat.ranges.set(-3,-1,.63*low,.92*low);
+    grassMat.ranges.set(-3,-2,.63*low,.92*low);
+    bladeRadius=bladeRange(q);
+    closeMat.ranges.set(-5,-1,.81*bladeRadius,bladeRadius);
+    fineMat.ranges.set(-6,-1,.70*fineReach(),fineReach());
+    hills.ranges.set(-4,low,.72*scrubReach(),scrubReach());
     rockMat.ranges.set(-3,-1,.76*low,low);
-    rootX=lastX=Infinity;
+    grassX=rootX=lastX=Infinity;
   }
-  function update(time,camera){
+  function update(time,camera,actor=null,dt=0){
     clock.value=time;view.value.copy(camera.position);
     if(rex)projectRex(camera);
     const {x,z}=camera.position;
-    if((x-lastX)**2+(z-lastZ)**2>8*8)refill(x,z);
+    // Keep a small margin around the projected cutoff. A continuous zoom
+    // need only change the streaming radius in eight-metre increments.
+    const reach=near*(wx?.projection?.scale??1);
+    if((x-lastX)**2+(z-lastZ)**2>8*8 || reach>branchReach || reach<branchReach-12){
+      branchReach=Math.min(near,Math.ceil(reach/8)*8);
+      refill(x,z);
+    }
+    const gx=rex?.x??x,gz=rex?.z??z;
+    focus.grassAnchor.value.set(gx,gz);
+    if((x-grassX)**2+(z-grassZ)**2>9||(gx-heroX)**2+(gz-heroZ)**2>9)fillMeadow(x,z,gx,gz);
     const loading=queue.length>0;
     if(loading){
       const end=performance.now()+1.25;
       do {load(queue.pop());}while(queue.length&&performance.now()<end);
     }
+    if(hydro?.patches?.length&&abs(time-waterChecked)>.24){
+      waterChecked=time;
+      for(const p of hydro.patches){
+        floodCover(meadow,p,4);
+        floodCover(canopies,p,34);
+        floodCover(canopies,p,23,'scrub');
+      }
+    }
+    trail.update(actor,dt);
+    breaks.update(actor,dt,canopies);
     if((x-rootX)**2+(z-rootZ)**2>9||loading&&!queue.length)refitCrowns(x,z);
     for(const b of all)b.flush();
   }
   function refresh(x,z,radius) {
-    rootX=Infinity;
+    rootX=Infinity;waterChecked=-Infinity;
     // All versions of each tree share one placement. Refit both versions
     // without re-rolling the vegetation when digging or undoing an edit.
     const r2=(radius+2)**2;
+    for(const c of meadow.values()){
+      if(Math.hypot(c.x-x,c.z-z)>radius+8)continue;
+      for(const ref of c.lowEntries){
+        const item=ref.item;
+        if((item.x-x)**2+(item.z-z)**2>r2)continue;
+        item.y=terrain.height(item.x,item.z);
+        ref.batch.pose(ref);
+        if(ref.fine)ref.fine.batch.pose(ref.fine);
+      }
+    }
     for(const c of canopies.values()){
       if(Math.hypot(c.x-x,c.z-z)>radius+58)continue;
       // Refit even the hidden roots so raising the slider after a sculpt
       // or undo brings them back on the new ground.
-      for(const item of c.list)if((item.x-x)**2+(item.z-z)**2<=r2)
+      for(const item of c.list)if((item.x-x)**2+(item.z-z)**2<=r2){
         item.y=terrain.height(item.x,item.z)+item.sink;
-      for(const entries of [c.farEntries,c.nearEntries,c.lowEntries,c.cliffs]){
+        if(item.down)breaks.fit(item);
+      }
+      for(const entries of [c.farEntries,c.nearEntries,c.lowEntries,c.cliffs,c.scrub]){
         if(!entries)continue;
         for(const ref of entries){
           const item=ref.item;
           if((item.x-x)**2+(item.z-z)**2>r2)continue;
-          if(entries===c.lowEntries||entries===c.cliffs)item.y=terrain.height(item.x,item.z)+item.sink;
+          if(entries===c.lowEntries||entries===c.cliffs||entries===c.scrub)item.y=terrain.height(item.x,item.z)+item.sink;
           ref.batch.pose(ref);
         }
       }
     }
     for(const b of all)b.flush();
   }
-  return {update,refresh,group,setDetail,focusRex};
+  return {update,refresh,group,setDetail,focusRex,keepPlayerVisible,trail,breaks,damage};
 }

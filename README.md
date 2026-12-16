@@ -1,10 +1,45 @@
-# Fernfall Horizons · Tides
+# Fernfall Tides · Alice’s Wilds
 
-**[Download the playable ZIP](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.9.0/Fernfall-Tides-090-Player.zip)** · [Get the source kit](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/download/v0.9.0/Fernfall-Tides-090-Kit.zip) · [Previous release](https://github.com/JasonEdinburgh/Fernfall-Tides/releases/tag/v0.8.0)
+**Alice’s Wilds is a separate experiment built from Tides 0.9.0.** [Play in your browser](https://jasonedinburgh.github.io/Fernfall-Tides/) or open [docs/index.html](docs/index.html) locally with WebGL 2 and hardware acceleration. The single file plays offline. Saving downloads a playable copy with **Tides Wilds - Alice** in the filename. The game never scans your other worlds.
 
-Extract the ZIP and open **Fernfall-Tides.html** in a browser with WebGL 2 and hardware acceleration. The game runs offline. Keep Trails and your previous saves alongside it. No account or installation is required to play.
+To build a local copy, use the `alices-wilds` branch with Node.js 22 or later. Run `npm ci`, then `npm run build` and open `Fernfall-Alices-Wilds.html`. Building locally leaves the published copy in `docs/index.html` alone.
 
-**Building a game?** The repository contains the source. Run `npm ci` and `npm run build` to create the HTML. Start with `myGame` in [src/island.js](src/island.js) and read the [game hooks](#game-hooks) for water, weather and dinosaur interactions.
+Press **M → Meadow run** on seed 7321. Hold **Shift + W** to run toward the water, **C** to change the view, or **V** to walk among the flowers. Press **T** and try rain. Open **M → Lagoon reef** for the kelp beds. The gear lets you change tree density independently of grass and shrubs.
+
+### Scatter the herd
+
+On the original island choose **M → Meadow run** or **Settings → Play as a T. rex → Meadow run with the herd**. Four long-necked dinosaurs are grazing just ahead. Try **R** while standing still, or surprise them by charging straight down the slope. On touch screens hold **Run** and push the stick forward, or tap **Roar**. Turn the speaker on for snapping wood, rustling bushes and running feet. The herd can hear a roar even when the speaker is off.
+
+At a run you crush bushes and leave a swath of flattened grass. At about 31 km/h you can knock over young trees. For a mature tree, build up more speed first. Bigger trunks slow the T. rex more when they snap. Try **M → Cherry grove**, press **V**, then hold **Shift + W** without steering. Stop and drag around to see the trail. The grass springs back as the grazers settle. The bigger dinosaurs on the old lagoon and meadow paths hurry along their routes when startled.
+
+**Save a playable copy** includes broken trees and bushes. Pressing **X** restarts the dinosaur without repairing plants. To try the first charge again with everything intact, open the original game file, or start a fresh world using seed **7321** and **Original** riverbanks. Save your progress first if you want to keep it.
+
+### Following the T. rex
+
+The T. rex starts with the camera behind him. Drag or swipe to look around. Hold your finger or mouse button down to keep that angle while moving. Let go while running and the camera settles behind him again at your chosen zoom. When he stands still the view stays where you left it. Double-click to reset the angle and zoom. For a side view that stays put, press **C** once from Chase or tap **View**.
+
+The camera checks the path back from the dinosaur’s body and looks farther ahead as he picks up speed. On steep banks he takes his weight off a foot early if the next step would overextend the knee. On a long climb he loses speed gradually. Keep running over the crest to build back up to 68.4 km/h. Only vegetation blocking the camera’s view of the T. rex fades away.
+
+### Alice’s meadow
+
+Butterflies flutter over the lagoon and the flower meadow. They scatter as you run past. Tap the clock and choose **Night** for fireflies or **Noon** to see the butterflies again. Heavy rain sends them into hiding.
+
+Open the gear and look directly under **Graphics**. **Dense grass** adjusts the furthest blades from 0 to 100 metres. Try 100 on a PC. It costs more to draw the extra grass. The grass grows around both the camera and the T. rex. Turn it down to 0 to see the tufts, flowers and bushes on their own.
+
+### Rendering changes
+
+- **Distant forests** use a sparse grid of 4 × 3 × 4 m voxels. Each planted stand contributes its leading tree. The game fills cells for its trunk and crown, removes hidden interiors and draws the exposed cells with rounded surfaces and depth. The layer follows the height of the terrain as the ground detail changes.
+- **Projected detail** depends on field of view, drawing resolution, tree scale and distance. A narrow view keeps more branches. Secondary twigs and their leaf sprays fade together as they approach a pixel in width. The distances in Settings are upper bounds.
+- **Voxel lighting** estimates shade and reflected colour on nearby leaves and ground. The moving grid samples terrain and tree crowns every 3 m on desktop and 3.5 m on touch. It refreshes after edits, undo and density changes. This is a local approximation. Direct sunlight and moonlight still use shadow maps.
+
+- Nearby grass blades bend in the wind and under the player’s T. rex. A second layer of tufts, ferns, flowering plants and shrubs extends out across the slopes. In the distance, simpler plants and the ground shader carry their colours farther.
+- The tree generator uses the same seeded stands for near trees and distant crowns. It leaves broad clearings and lifts the branches above the route. The Tree density slider thins both mature and young trees. A broken tree loses its distant crown. Its trunk, branches and stump remain visible up close.
+- Sculpting moves the roots. Flooding hides low plants in the affected opening until the water drains. Reeds and stone remain. Kelp, seagrass and corals grow in separate underwater patches.
+- Nearby trees, grass and bushes use repeated meshes. The distant forest and lighting grids are for rendering. Tides keeps its half-metre terrain and water grid, collisions and saved water format.
+
+After building, run `npm run test:stampede` to check the T. rex charge and saved vegetation. See [Checks.md](Checks.md) for the other tests. The browser checks require Playwright Chromium or a Chromium executable selected with the FERNFALL_BROWSER environment variable.
+
+**Building a game?** Start with `myGame` in [src/island.js](src/island.js) and read the [game hooks](#game-hooks) for water, weather and dinosaur interactions.
 
 ## New worlds and swimming · 0.9.0
 
@@ -12,7 +47,7 @@ Extract the ZIP and open **Fernfall-Tides.html** in a browser with WebGL 2 and h
 
 **Try a different world.** Open the gear and choose **New world**. Enter a seed or press **Random** for a map preview. Choose **Gentler** for wider approaches to rivers. Some mountain gorges remain steep. **Play in new tab** leaves your current world open. **Download playable world** keeps the new world as an offline file. Save your progress before closing a tab.
 
-The original is **7321 · Original**. Every seed keeps a familiar starting lagoon. Beyond the island, the seed determines the coastline, mountain ranges, river channels, climate and vegetation. The two T. rex shortcuts use fixed coordinates chosen for 7321. On other seeds, try a destination in the atlas instead.
+The original is **7321 · Original**. Every seed keeps a familiar starting lagoon. Beyond the island, the seed determines the coastline, mountain ranges, river channels, climate and vegetation. The cliff and uphill runs use fixed coordinates chosen for 7321. Meadow run with the herd is available on 7321. On other seeds, try a destination in the atlas instead.
 
 **Find your way.** The top-right map follows you. North stays up. The yellow arrow points where the explorer or T. rex faces, even when the camera orbits the dinosaur. Use **+** and **−** on the map or keyboard to zoom. Tap the map or press **M** for the full travel atlas, coordinates and seed. Turn off **Show corner map** in Settings for a clear view. On very small phones the map makes room for the sculpting toolbar.
 
@@ -38,7 +73,7 @@ Press **V** or choose **Be T. rex** on the ground or while flying. You start on 
 | Slow motion and footwork | L for half speed, F for the skeleton and foot placement |
 | Explore or sculpt | V or B |
 
-On touch screens, push the stick forward and hold **Run** with the other hand. Tap **Sidestep** to switch between turning and stepping sideways. Swipe to orbit and pinch to zoom. The gear also has the scale colours, slow motion and footwork controls. The map returns you to Explorer when you choose a destination. Press **T** or tap the clock for sunsets and storms in either mode.
+On touch screens, push the stick forward and hold **Run** with the other hand. Tap **Sidestep** to switch between turning and stepping sideways. Swipe to orbit and pinch to zoom. The gear also has the scale colours, slow motion and footwork controls. Choosing a destination other than Meadow run returns you to Explorer. Press **T** or tap the clock for sunsets and storms in either mode.
 
 The T. rex can step up low ledges, climb slopes, wade in shallow water and swim across deep channels. Steep walls can stop a run. Press **X** to restart or **V**, then **F** and **Space** to fly out. As in Explorer, trees, scenery and other animals allow passage. The skeleton and tail react to the ground. Very narrow tunnels and overhangs are approximate.
 
@@ -55,13 +90,13 @@ Try **Lower** at 3 m depth on a flat hillside. Choose **Pour**, set the radius a
 
 Raising a terrace in open water lets the displaced water escape to sea. A sealed pool keeps its water and can overflow if you raise its floor. Large edits can take a moment to build. During a very large flood the water may briefly run more slowly so you can keep playing.
 
-Use **Save a playable copy** before closing. It keeps sculpted shapes and water levels, including water poured on untouched ground. Reopening starts you at the overlook in Explorer. A run, camera, scale colour and graphics choices are temporary. Keep the downloaded file separate from the build. Old HTML saves remain playable with their own version of the game.
+Use **Save a playable copy** before closing. It keeps broken trees and bushes, sculpted shapes and water levels, including water poured on untouched ground. Reopening starts you at the overlook in Explorer. A run, camera, scale colour and graphics choices are temporary. Keep the downloaded file separate from the build. Old HTML saves remain playable with their own version of the game.
 
-For slower computers, open the gear and choose **Performance**. This switches off 3D cloud lighting, sun and moon shadows, water reflections and fine lighting with higher resolution. Each has a separate switch. Try turning them back on one by one while watching the frame counter. Swimming, sculpting, weather, the clock and dinosaur physics remain available.
+For slower computers, open the gear and choose **Performance**. This switches off voxel lighting, 3D cloud lighting, sun and moon shadows, water reflections and fine lighting with higher resolution. Each has a separate switch. Try turning them back on one by one while watching the frame counter. Swimming, sculpting, weather, the clock and dinosaur physics remain available.
 
-## Three places to visit
+## Atlas shortcuts
 
-Press **M** or tap the map. The three buttons above the map take you to the new features. The numbered lookouts still work.
+Press **M** or tap the map. **Meadow run** places you in chase view on seed 7321. On every seed, the atlas offers these three other shortcuts.
 
 - **Lagoon reef** starts you underwater beside the coral. Look where you want to swim and move forward. **C** dives and **Space** rises. On a phone use the arrows. Come up slowly to float or stop underwater to hold your depth. Swimming starts automatically when you walk into deep water. If flying, press **F** to land. You can sculpt underwater and inside tunnels.
 - **T. rex beach** takes you to the eastern clearing. Look for an amber dinosaur strolling among the trees. Enable island sounds with the speaker button and press **R** or tap **Roar**. With sound off the jaw and neck still animate. This rex walks a circuit and does not chase the player.
@@ -118,9 +153,9 @@ To explore the new view, click the gear and select **High**. Open the map with *
 1. Open the gear and choose **High**. Check the GPU name and render resolution above **Test flight**. Some browsers hide the GPU name. When comparing two screens, reopen Settings on the other screen to check the renderer again.
 2. Select **Test flight**. There is a short warm-up, followed by eight seconds through Pine valley. The game returns to your starting view and shows the average FPS and how long 95% of frames took. Lower frame times are better. Press Escape or Cancel to stop early.
 3. For a fair comparison, use the same file, browser, preset and render resolution on both computers. Leave the tab visible and close other demanding games if practical. Repeat with **Ultra**. The result is most useful when you can compare the same run under similar conditions.
-4. To keep the horizon and add plants near your feet, start on High, change **Ground cover** to **Dense** and slide **Grass & shrubs** to about **120 m**. The preset changes to Custom. Releasing a slider applies it. Choose a preset to restore its values.
+4. To keep the horizon and add plants near your feet, start on High, change **Ground cover** to **Dense** and slide **Tufts & shrubs** to about **120 m**. The preset changes to Custom. Releasing a slider applies it. Choose a preset to restore its values.
 
-**View distance** controls the landscape and grouped canopy. **Individual trees** adjusts the range at which you can pick out separate trees. **Detailed branches** controls how far the most detailed tree models reach. **Grass & shrubs** controls the range of smaller plants and rocks. **Ground cover** changes their abundance. Lush and Dense add clusters of flowers, grass, reeds, ferns and stones where the habitat suits them. **Fine lighting & resolution** also affects the render resolution. Turn it off to save GPU work.
+**View distance** controls the landscape and grouped canopy. **Individual trees** adjusts the range at which you can pick out separate trees. **Detailed branches** controls how far the most detailed tree models reach. **Tufts & shrubs** controls the range of smaller plants and rocks. **Ground cover** changes their abundance. Lush and Dense add clusters of flowers, grass, reeds, ferns and stones where the habitat suits them. **Fine lighting & resolution** also affects the render resolution. Turn it off to save GPU work.
 
 These settings apply to the open copy. Each launch starts on Automatic. A saved game carries your land edits and game rules. GPU names, scores and graphics settings stay out of the downloaded game.
 
@@ -167,7 +202,7 @@ Landscape gives the widest view. Use the left stick to move and swipe anywhere o
 1. Build the game from source on your PC or put the downloaded HTML beside the two phone helper files from this repository. Connect both devices to the same trusted private network. The optional helper uses Node.js on the PC and needs no npm install.
 2. On Windows double-click **Play on phone.cmd**. On macOS or Linux run `node phone.mjs --lan` from that folder. Choose the number of your home network interface. If unsure, press Enter to cancel.
 3. Open the full address shown in the window on the phone, including the letters after the slash. It changes each time. If Windows asks, allow private networks only. A guest Wi-Fi network may block communication between devices.
-4. Close the window or press Ctrl+C when finished. While it runs, anyone on that network with the link can open Fernfall-Tides.html. The helper serves that single file and accepts no uploads. It does not publish to the internet. To host one of your saved versions, put a copy in its own folder with the two helper files and name the copy Fernfall-Tides.html.
+4. Close the window or press Ctrl+C when finished. While it runs, anyone on that network with the link can open Fernfall-Alices-Wilds.html. The helper serves that single file and accepts no uploads. It does not publish to the internet. To host one of your saved versions, put a copy in its own folder with the two helper files and name the copy Fernfall-Alices-Wilds.html.
 
 ## Make a game of your own
 
@@ -183,7 +218,7 @@ Landscape gives the widest view. Use the left stick to move and swipe anywhere o
 
 ### Rebuild from source
 
-Use Node.js 22 or later. Building overwrites Fernfall-Tides.html. Preserve a hand-edited or saved copy under its own name. To work on a saved Horizons landscape, bring its seed, edits, matching waterLevels if present and any custom game rules into src/island.js before rebuilding.
+Use Node.js 22 or later. Building overwrites Fernfall-Alices-Wilds.html. Preserve a hand-edited or saved copy under its own name. To work on a saved Horizons landscape, bring its seed, edits, matching waterLevels and brokenPlants if present and any custom game rules into src/island.js before rebuilding.
 
 ```sh
 npm ci
@@ -199,9 +234,12 @@ See [Checks.md](Checks.md) for tests and a repeatable flight, [Forest-notes.md](
 | src/field.js | Home lagoon, base height, sculpting history, caves and collision queries |
 | src/surface.js | Terrain tiles, transitions between triangle sizes and ground materials |
 | src/volume.js | Editable 3D surfaces, tunnel roofs and overhangs |
+| src/woodland.js | Shared grove placement, species, density and clearing rules |
 | src/flora.js | Tree placement, full-size opacity fades, bushes, grass, rocks, flowers and wind |
 | src/bark.js and src/crowns.js | Trunk detail and simplified individual tree models |
-| src/canopy.js | Groups of distant treetops tied to the ground |
+| src/forest-volume.js and src/canopy.js | Distant trunk and crown voxels, terrain attachment and rendering |
+| src/voxel-light.js | Local sky visibility and reflected colour |
+| src/butterflies.js | Daytime butterflies and night fireflies |
 | src/quality.js and src/graphics.js | Presets, custom distances, frame counter and WebGL renderer name |
 | src/flight.js | Repeatable eight-second flight and frame timing |
 | src/depth.js | Extra depth precision when flying high |
@@ -228,24 +266,26 @@ See [Checks.md](Checks.md) for tests and a repeatable flight, [Forest-notes.md](
 
 ### What changes with distance
 
-The world grows as you move. Distances below are horizontal and measured from the player. Each column gives the far end of a fade. Terrain and grouped treetops blend into haze near the horizon.
+The world grows as you move. Distances below are maximum ranges. Field of view, tree size and screen resolution can shorten the branch and tree ranges. Terrain and grouped treetops blend into haze near the horizon.
 
 | Device and setting | Detailed trees | Individual trees | Horizon |
 | --- | ---: | ---: | ---: |
-| PC Ultra | 244 m | 800 m | 3,712 m |
-| PC High | 174 m | 656 m | 3,200 m |
-| PC Automatic | 134 m | 560 m | 2,368 m |
+| PC Ultra | 244 m | 840 m | 3,712 m |
+| PC High | 174 m | 704 m | 3,200 m |
+| PC Automatic | 142 m | 592 m | 2,560 m |
 | PC Performance | 96 m | 432 m | 1,472 m |
 | Touch Ultra | 156 m | 576 m | 2,496 m |
 | Touch High | 104 m | 488 m | 2,048 m |
 | Touch Automatic | 68 m | 368 m | 1,248 m |
 | Touch Performance | 58 m | 320 m | 1,024 m |
 
+On Automatic, detailed grass and shrubs reach 90 m on desktop and 44 m on touch. Simpler hillside clusters extend to about 212 m and 103 m respectively. Dense grass reaches 55 m on desktop and 32 m on touch. The finest blades reach 24 m and 16 m respectively.
+
 Custom ranges extend to 4,096 m on desktop and 2,816 m on touch. On PC, Automatic can drop to Performance after sustained slow frames. Settings shows the active horizon distance. The touch profile keeps a shorter view to reduce the load.
 
 Nearby ground has a sample every 50 cm, up from every 80 cm in the original. As a point gets farther away it moves gradually toward the simpler surface. Neighbouring points can be partway through the change at different times. The engine then swaps the underlying triangles. Edits and the natural arch keep their small 3D cells so their openings survive.
 
-The game has no built-in island boundary. Very long journeys will eventually run into computer coordinate precision limits. Fast travel can briefly pause while the new area grows. Small plants fade nearby. Individual trees retain their size while their two models crossfade. In the distance the forest becomes groups of crowns. Their outlines can still change as you approach. Many widely separated sculptures in view can slow a device down.
+The game has no built-in island boundary. Very long journeys will eventually run into computer coordinate precision limits. Fast travel can briefly pause while the new area grows. Small plants fade nearby. Individual trees retain their size while their two models crossfade. In the distance the forest becomes a layer of trunk and crown voxels. Their outlines can still change as you approach. Many widely separated sculptures in view can slow a device down.
 
 The open sea remains at Y = 0. The camera adjusts its depth precision when it has plenty of clear space underneath. Distant ripples blend away as they become smaller than a pixel. The waterfall has a fixed source, so major changes at its lip can interrupt it. Terrain stops the camera. Plants, dinosaurs and decorative rocks allow you to walk through them. Shared worlds and a sketch importer are future ideas.
 

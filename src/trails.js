@@ -1,5 +1,6 @@
 import {Vector3} from 'three';
 import {createRig,stance,seconds} from './rig.js';
+import {herdMember,startle} from './herd.js';
 
 const {PI,sin,cos,min,max,ceil,floor,abs,hypot}=Math;
 const wrap=(n,len)=>((n%len)+len)%len;
@@ -13,6 +14,7 @@ export function createWalker(terrain,route,mobile,material,index=0,hydro){
   const {x:cx,z:cz,rx,rz,start,dir,scale,palette}=route;
   const rig=createRig(palette,mobile,material,terrain.height);
   const {feet,skin}=rig;
+  const member=herdMember(skin,scale,index);
   skin.scale.setScalar(scale);
   skin.visible=false;
   const radius=max(rx,rz);
@@ -108,11 +110,15 @@ export function createWalker(terrain,route,mobile,material,index=0,hydro){
     if(hypot(x-cx,z-cz)<=radius+4*scale+r+1)dirty=true;
   }
 
-  function update(time,viewer,dt){
+  function update(time,viewer,dt,threat,herd=[]){
     if(hypot(viewer.x-cx,viewer.z-cz)>radius+360){skin.visible=false;return;}
     if(dirty)survey();
     skin.visible=viable;
     if(!viable)return;
+    const here=path(phase);
+    member.x=here.x;member.z=here.z;
+    if(threat&&dt)member.y=terrain.height(member.x,member.z);
+    startle(member,dt,threat,herd);
     const n=floor((phase-rest)*2+1e-8);
     let remaining=Infinity;
     for(let j=0;j<3;j++){
@@ -121,8 +127,9 @@ export function createWalker(terrain,route,mobile,material,index=0,hydro){
         remaining=max(0,(end+1e-8<phase?end+.5:end)-phase);break;
       }
     }
-    const target=min(1,Math.sqrt(4*remaining));
+    const target=min(1,Math.sqrt(4*remaining))*(1+member.panic*3.1);
     speed+=min(1,dt*4)*(target-speed);
+    const before=phase;
     phase+=min(remaining,speed*rate*dt);
     const p=path(phase);
     let base=0;
@@ -130,6 +137,10 @@ export function createWalker(terrain,route,mobile,material,index=0,hydro){
       const foot=feet[i],step=steps[i];
       const k=floor(phase-foot.offset);
       step.phase=phase-foot.offset-k;
+      if(floor(before-foot.offset)<k){
+        const hit=pad(i,k);
+        member.hoof++;member.hoofX=hit.x;member.hoofY=hit.y;member.hoofZ=hit.z;
+      }
       step.planted=step.phase<stance;
       const a=pad(i,k), b=step.planted?a:pad(i,k+1);
       const u=step.planted?0:(step.phase-stance)/(1-stance);
@@ -146,7 +157,9 @@ export function createWalker(terrain,route,mobile,material,index=0,hydro){
       step.support=(step.support-base)/scale;
       step.pad.y-=base/scale;
     }
-    rig.pose(phase,steps,time+index*2.7,speed,dt);
+    member.x=p.x;member.y=base;member.z=p.z;member.a=-skin.rotation.y;
+    if(dt)member.speed=(phase-before)*PI*(rx+rz)/(strides*dt);
+    rig.pose(phase,steps,time+index*2.7,min(speed,1),dt,0,member.panic);
   }
-  return {skin,update,refresh,rig,steps,strides,get phase(){return phase;}};
+  return {skin,update,refresh,rig,steps,strides,member,get phase(){return phase;}};
 }

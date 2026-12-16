@@ -260,7 +260,7 @@ export function gait(world,touch=()=>{}){
       // flat would make the downhill toe pull the whole body down.
       const c=cos(body.a),s=sin(body.a);
       const grade=run?ground.floorAt(body.x+c,body.z+s)-ground.floorAt(body.x-c,body.z-s):0;
-      const downhill=.41*run*ease(-.34,-.94,grade);
+      const downhill=run*(.41*ease(-.34,-.94,grade)+.44*ease(-1.1,-2.35,grade));
       return point(body,.085+clamp(-.81,.94+.26*run,front*lead)-downhill,
                    side(i)*width+clamp(-.44,.44,lateral*lead));
     }
@@ -332,7 +332,7 @@ export function gait(world,touch=()=>{}){
     }
     if(air){
       const gap=actor.y-world.floorAt(x,z);
-      const land=ease(-2,-5,actor.vy??0)*(1-ease(.08,2.55,gap));
+      const land=ease(-2,-5,actor.vy??0)*(1-ease(.08,3.8,gap));
       const f=1-exp(-13*dt);
       for(let i=0;i<2;i++){
         const prev=feet[i],p=point(root,.085+side(i)*.27,side(i)*.48);
@@ -340,12 +340,20 @@ export function gait(world,touch=()=>{}){
         const leg=feet[i]={x:mix(prev.x+vx*dt,p.x,f),z:mix(prev.z+vz*dt,p.z,f),a:lerpAngle(prev.a,a,f),
           y,pitch:mix(prev.pitch,-.2,f),roll:0,arc:1,planted:false};
         if(land>0){
-          const groundPose=surface(ground,point(root,.085,side(i)*width),[]);
-          leg.x=mix(leg.x,groundPose.x,land);
-          leg.z=mix(leg.z,groundPose.z,land);
-          leg.y=mix(leg.y,groundPose.y+gap,land);
-          leg.pitch=mix(leg.pitch,groundPose.pitch,land);
-          leg.roll=mix(leg.roll,groundPose.roll,land);
+          const target=point(root,.085,side(i)*width);
+          // Read the landing slope slightly ahead so the toes have time
+          // to rotate before the body reaches a steep opposite bank.
+          const lead=min(.085,gap/max(1,-actor.vy));
+          const probe={...target,x:target.x+vx*lead,z:target.z+vz*lead};
+          const groundPose=surface(world,probe,[]);
+          leg.x=mix(leg.x,target.x,land);
+          leg.z=mix(leg.z,target.z,land);
+          // A foot passing a sharp crest can see the opposite bank in
+          // one tick. Keep the landing pose relative to the falling hips.
+          const targetY=actor.y+clamp(-.38,.48,groundPose.y-world.floorAt(x+vx*lead,z+vz*lead));
+          leg.y=mix(leg.y,targetY,land);
+          leg.pitch=mix(leg.pitch,clamp(-1,1,groundPose.pitch),land);
+          leg.roll=mix(leg.roll,clamp(-.65,.65,groundPose.roll),land);
           leg.arc=1-land;
         }
         swings[i]=null;
@@ -369,7 +377,8 @@ export function gait(world,touch=()=>{}){
         // A trailing leg on a steep climb can reach its limit before
         // the next beat. Push off early instead of yanking the hips back.
         const uphill=run>.5 && hold.x<0 && feet[next].y<actor.y-.85;
-        if(!swings[next] && (!stepping||!swings[1-next]) && (beat>=1||stretched||uphill))start(next);
+        const ledge=hold.x<-.12&&(feet[next].y-base>.80||feet[next].y-base<-.95);
+        if(!swings[next] && (!stepping||!swings[1-next]) && (beat>=1||stretched||uphill||ledge))start(next);
       }else if(settle && !swings.some(Boolean)){
         settle--;
         const i=next;
@@ -418,8 +427,17 @@ export function gait(world,touch=()=>{}){
           // On a long stride up a convex slope the chord between the
           // treads can clear the sand by metres. Keep the raised foot
           // below the belly, while still clearing the actual tread.
-          const ceiling=actor.y+1.55+.45*ease(.55,1,swings[i].u);
-          p.y=max(min(p.y,ceiling),clearance(ground,p,swings[i].obs));
+          const ceiling=min(actor.y,base)+1.16+.2*ease(.55,1,swings[i].u);
+          let floor=clearance(ground,p,swings[i].obs);
+          // Pull the trailing pad forward off a steep shelf rather
+          // than hauling its ankle above the pelvis on the descent.
+          const along=local(root,p).x;
+          if(floor>ceiling&&along<-.15){
+            const step=min(-along-.15,(floor-ceiling)*.99);
+            p.x+=cos(a)*step;p.z+=sin(a)*step;
+            floor=clearance(ground,p,swings[i].obs);
+          }
+          p.y=max(min(p.y,ceiling),floor);
         }
       }
       // Share the height change between both legs across each step. This

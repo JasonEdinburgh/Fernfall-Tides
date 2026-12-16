@@ -13,7 +13,7 @@ export function rexControls(options,{keys,start,exit}){
   const taps=new Set(),points=new Map();
   const down=(...codes)=>Number(codes.some(code=>keys.has(code)||taps.has(code)));
   function clear(){
-    running=false;taps.clear();points.clear();swimKeys.clear();
+    running=false;taps.clear();points.clear();swimKeys.clear();player?.holdOrbit(false);
     for(const id of ['run','rexRise','rexDive'])$(id).classList.remove('held');
   }
   function display(active){
@@ -47,7 +47,9 @@ export function rexControls(options,{keys,start,exit}){
     return {x,y,z,yaw:-Math.PI/2-a};
   }
   function roar(){
-    if(player.roar()&&$('sound').getAttribute('aria-pressed')!=='true')notify('Turn on the speaker to hear your roar');
+    if(!player.roar())return;
+    options.onRoar?.();
+    if($('sound').getAttribute('aria-pressed')!=='true')notify('Turn on the speaker to hear your roar');
   }
   function slow(){player.slow();sync();}
   function inspect(){player.inspect();sync();}
@@ -57,6 +59,8 @@ export function rexControls(options,{keys,start,exit}){
   $('beRex').onclick=()=>start();
   $('tumble').onclick=()=>{$('settings').close();start('cliff');};
   $('sprint').onclick=()=>{$('settings').close();start('meadow');};
+  $('stampede').hidden=island.seed!==7321;
+  $('stampede').onclick=()=>{$('settings').close();start('wilds');};
   $('restart').onclick=()=>{$('settings').close();restart();};
   $('slow').onchange=slow;
   $('inspect').onchange=inspect;
@@ -128,12 +132,19 @@ export function rexControls(options,{keys,start,exit}){
   };
   function drag(e){
     const id=e.pointerId,x=e.clientX,y=e.clientY;
-    if(e.type==='pointerdown'){points.set(id,{x,y});canvas.setPointerCapture(id);return;}
+    if(e.type==='pointerdown'){
+      points.set(id,{x,y,orbit:false});player.holdOrbit(true);
+      canvas.setPointerCapture(id);return;
+    }
     const old=points.get(id);
     if(!old)return;
-    if(e.type!=='pointermove'){points.delete(id);return;}
+    if(e.type!=='pointermove'){
+      points.delete(id);if(!points.size)player.holdOrbit(false);
+      return;
+    }
     const before=points.size===2?gap():0;
-    points.set(id,{x,y});
+    if(points.size===1&&!old.orbit&&Math.hypot(x-old.x,y-old.y)<3)return;
+    points.set(id,{x,y,orbit:points.size===1});
     if(before)player.zoom(gap()/before);
     else if(points.size===1){
       const gain=+$('sensitivity').value;

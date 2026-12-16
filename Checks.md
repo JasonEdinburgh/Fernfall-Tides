@@ -1,4 +1,14 @@
-# Fernfall Horizons · Tides 0.9.0
+# Fernfall Tides · Alice’s Wilds    •    Experimental edition 5
+
+Run `npm run test:hills` for graded slopes, traverses, crest recovery, momentum loss through multiple trees and tree visibility from the follow camera. The playthrough charges through Cherry grove and Pine valley, then returns to the same fallen tree. `npm run test:water` includes a moving-camera check for shore flicker at 20 to 420 metres.
+
+Run `npm run test:stampede` after rebuilding. The tests cover the grass trail, tree and shrub impacts, terrain edits, distant crowns, herd reactions, foot placement and particle limits. The browser tests enter Meadow run, charge through three saplings and check four running grazers. They travel away and back, adjust tree density, reopen two successive saves and verify a roar at rest with the speaker off. The touch test uses two simulated fingers in Chromium. A physical phone remains untested.
+
+Run **npm run test:chase** for the follow camera and leg motion. The camera test replays the lagoon turn, hills, the meadow, turns, diving, the arch and two ravines. It also checks for skipped motion at 144 Hz. The leg test measures knee motion, ankle reach, planted toes and joint rotation on 20 routes. The two browser checks cover orbit, zoom, auto-follow on release, manual side view and the view cycle. Touch input is simulated in Chromium.
+
+Run `npm run test:alice` on a rebuilt copy. It checks the light grid after digging, undo and travel, then compares paused frames with lighting enabled and disabled. It checks voxel counts, field of view, blade distances at 0 and 100 m, butterflies, fireflies and underwater visibility in desktop and simulated touch browsers.
+
+Run `npm run test:wilds` for the density and ground cover tests, the T. rex shortcut, fast travel, the reef and graphics controls. The checks below describe the underlying Tides systems. All historical frame rates refer to earlier versions.
 
 ## New worlds and T. rex swimming
 

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {canopyLayer,landUniforms,landWeather} from './canopy.js';
+import {voxelLightGLSL} from './voxel-light.js';
+import {grassPhase} from './woodland.js';
 import {profile} from './quality.js';
 import {createField} from './field.js';
 import {volumeTile} from './volume.js';
@@ -67,13 +69,16 @@ function grainTexture() {
   return tex;
 }
 
-function groundMaterial(viewer,wx) {
+function groundMaterial(viewer,wx,reach,phase) {
   const mat = new THREE.MeshStandardMaterial({roughness:.93});
   const texture=grainTexture();
   mat.addEventListener('dispose',()=>texture.dispose());
   mat.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms,landUniforms(wx));
+    Object.assign(shader.uniforms,landUniforms(wx),wx?.voxelLight?.uniforms);
     shader.uniforms.uGrain={value:texture};
+    shader.uniforms.grassReach=reach;
+    shader.uniforms.grassPhase={value:phase};
+    shader.uniforms.grassClock={get value(){return wx?.time??0;}};
     const attrs = 'varying vec3 vGroundP; varying vec3 vGroundN; varying float vGroundOcclusion; varying vec4 zone; varying vec4 upland;\n';
     shader.uniforms.viewer=viewer;
     shader.vertexShader = attrs + morph + 'attribute float skyFactor; attribute vec4 climateA,climateB,coarseA,coarseB; attribute vec3 parentN;\n'+shader.vertexShader
@@ -84,8 +89,10 @@ function groundMaterial(viewer,wx) {
         transformed.y+=target.x*collapse;
         vGroundP=transformed; vGroundN=objectNormal; vGroundOcclusion=skyFactor;
         zone=mix(climateA,coarseA,collapse);upland=mix(climateB,coarseB,collapse);`);
-    shader.fragmentShader=attrs + landWeather + `
+    shader.fragmentShader=attrs + landWeather + (wx?.voxelLight?voxelLightGLSL:'') + `
       uniform sampler2D uGrain;
+      uniform float grassReach,grassPhase,grassClock,wxSpeed;
+      uniform vec2 wxWindDir;
       vec3 mineral(vec3 p, vec3 w) {
         return texture2D(uGrain,p.zy).rgb*w.x + texture2D(uGrain,p.xz).rgb*w.y + texture2D(uGrain,p.xy).rgb*w.z;
       }
@@ -142,6 +149,22 @@ function groundMaterial(viewer,wx) {
       earth=mix(earth,scrub,marsh);
       earth=mix(earth,vec3(.057,.044,.061)*(.66+grain.g+.27*bed),smoothstep(.08,.75,ash));
       earth*=mix(1.,.61,canopy*slope);
+      // Beyond the individual plants keep the same bands of green and
+      // gold. The fine texture fades into broad bands from altitude.
+      // The wind moves the highlights over stationary roots.
+      float pasture=moss*(1.-shore)*(1.-max(ash,max(marsh,dry*.93)))*smoothstep(.77,2.1,P.y);
+      float meadowMix=pasture*smoothstep(.12,.89,length(cameraPosition.xz-P.xz)/max(1.,grassReach));
+      float tuft=texture2D(uGrain,(P.xz+.42*grain.gr)*vec2(.024,.043)).b;
+      if(grassReach>0. && meadowMix>.001){
+        float f=.52+.21*sin(.33*P.x+.14*P.z+grassPhase+sin(.51*P.z))
+             +.17*cos(.68*P.z-.47*P.x-grassPhase)+.10*sin(1.59*P.x+.41*P.z);
+        float drift=dot(P.xz,wxWindDir)*.41+4.8*warp.g-grassClock*1.72;
+        float rippleLight=.048*sin(drift+2.35*broad.r)*clamp(wxSpeed*.17,.25,1.9);
+        vec3 hue=mix(vec3(.32,.355,.072),vec3(.041,.183,.034),smoothstep(.24,.76,f));
+        hue=mix(hue,vec3(.049,.161,.077),cool*.54);
+        hue*=.90+.56*(tuft-.5)+.52*(grain.g-.5)+.35*(broad.g-.5)+rippleLight;
+        earth=mix(earth,hue*(1.-canopy*.23),.68*meadowMix);
+      }
       float cover=smoothstep(.12,.77,frost+.34*patina-.60*(1.-slope));
       earth=mix(earth,mix(vec3(.48,.67,.85),vec3(.87,.95,1.),broad.r),cover);
       float wet=1.-smoothstep(.06,.53,vGroundP.y+.12*(detail.r-.5));
@@ -161,6 +184,9 @@ function groundMaterial(viewer,wx) {
       float area=dot(tx,u);
       normal=normalize(normal-(dFdx(relief)*u+dFdy(relief)*v)*sign(area)/max(abs(area),.0000001));
     `);
+    if(wx?.voxelLight)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight=applyVoxelLight(outgoingLight,diffuseColor.rgb,vGroundP);
+      #include <opaque_fragment>`);
   };
   return mat;
 }
@@ -252,15 +278,17 @@ function tile(x,z,step,field,features){
   return geometry(pos,norm,triangles,target,parent,a,b,shade);
 }
 
-export function createTerrain(scene,{seed=7321,gentleRivers=false,mobile=false,detail=profile(mobile),vegetation=true,wx}={}){
-  const field=createField(seed,gentleRivers),viewer={value:new THREE.Vector2()};
+export function createTerrain(scene,{seed=7321,gentleRivers=false,mobile=false,detail=profile(mobile),vegetation=true,wx,damage}={}){
+  const field=createField(seed,gentleRivers),viewer={value:new THREE.Vector2(),get scale(){return wx?.projection?.scale??1;}};
   const group=new THREE.Group(),visible=new Map(),retired=new Map();
-  const mat=groundMaterial(viewer,wx),depth=terrainDepth(viewer);
+  const reach={value:vegetation?detail.low:0};
+  const mat=groundMaterial(viewer,wx,reach,grassPhase(seed)),depth=terrainDepth(viewer);
   scene.add(group);group.name='Horizons';
-  const crowns=vegetation?canopyLayer({...field,seed},viewer,detail,wx):null;
+  const crowns=vegetation?canopyLayer({...field,seed},viewer,detail,wx,damage):null;
   let far=detail.horizon,resize=false;
   function setDetail(q){
     detail=q;far=q.horizon;resize=true;crowns?.setDetail(q);
+    reach.value=vegetation?q.low:0;
   }
   let cx=Infinity,cz=Infinity,generation=0;
   let features=[];
@@ -335,7 +363,7 @@ export function createTerrain(scene,{seed=7321,gentleRivers=false,mobile=false,d
         visible.set(key,mesh);group.add(mesh);
       }
       if(crowns&&!mesh.userData.surveyed&&!mesh.geometry.userData.solid&&
-        (abs(x-mx)+half)**2+(abs(z-mz)+half)**2>=(detail.trees*.60-3)**2){
+        (abs(x-mx)+half)**2+(abs(z-mz)+half)**2>=(detail.trees*.60*.52-3)**2){
         crowns.populate(mesh,tx,tz,s);
         mesh.userData.surveyed=true;
       }
@@ -363,5 +391,5 @@ export function createTerrain(scene,{seed=7321,gentleRivers=false,mobile=false,d
     const e=field.undo();if(e&&Number.isFinite(cx))update({x:viewer.value.x,z:viewer.value.y},e);
     return e;
   }
-  return {...field,seed,group,edit,undo,update,setDetail,get revision(){return generation}};
+  return {...field,seed,group,edit,undo,update,setDetail,fellTree:crowns?.fellTree,get revision(){return generation}};
 }

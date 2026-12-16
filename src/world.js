@@ -72,8 +72,12 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
   const mirror=new T.PerspectiveCamera(), rt=new T.WebGLRenderTarget(640,384);
   const matrix=new T.Matrix4(), eye=new T.Vector3(), ahead=new T.Vector3();
   const u={...waterUniforms(scene,wx),horizon:{value:detail.horizon},waveTime:{value:0},depthMap:{value:floorTex},reflection:{value:rt.texture},refMatrix:{value:matrix},reflecting:{value:false}};
+  // Give the opaque bank priority when its depth ties with water. Use a
+  // constant depth-buffer offset only. A slope bias would open a gap at
+  // grazing angles, and moving the vertices would change the waterline.
+  const waterDepth={depthWrite:false,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:2};
   const mesh=new T.Mesh(new T.PlaneGeometry(8500,8500).rotateX(-Math.PI/2),new T.ShaderMaterial({
-    uniforms:u,transparent:true,depthWrite:false,
+    uniforms:u,transparent:true,...waterDepth,
     vertexShader:`varying vec3 wp;
       #ifdef FLOW_PATCH
       attribute vec3 flux;
@@ -133,7 +137,16 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
         float dist=length(eye); eye/=dist;
         float depth=9.+wp.y-texture2D(depthMap,p/${res}.).r*10.2;
         float range=length(p-cameraPosition.xz);
-        depth=mix(depth,5.7,smoothstep(${res*.33},${res*.48},range));
+        float offshore=smoothstep(${res*.33},${res*.48},range);
+        #ifndef FLOW_PATCH
+          // Foam and reflections used to stay opaque right down to zero
+          // water depth. Fade their combined opacity over the last few cm,
+          // widening the transition by up to one pixel on receding banks.
+          // Blend out before the wrapped bottom texture runs out of range.
+          float edge=.08+min(.14,fwidth(depth));
+          if(eye.y>=0.)coverage=mix(smoothstep(.0,edge,depth),1.,offshore);
+        #endif
+        depth=mix(depth,5.7,offshore);
         #ifdef FLOW_PATCH
           // Outside sea level the coastal depth texture saturates. Use
           // the actual depth to keep shallow mountain pools translucent.
@@ -216,7 +229,7 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
   mesh.material.side=T.DoubleSide;mesh.material.forceSinglePass=true;
   const localMaterial=new T.ShaderMaterial({
     vertexShader:mesh.material.vertexShader,fragmentShader:mesh.material.fragmentShader,
-    transparent:true,depthWrite:false,side:T.DoubleSide,defines:{FLOW_PATCH:1},uniforms:u
+    transparent:true,...waterDepth,side:T.DoubleSide,defines:{FLOW_PATCH:1},uniforms:u
   });
   localMaterial.forceSinglePass=true;
   const flowing=new T.Group();scene.add(flowing);
@@ -229,6 +242,11 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
     oceanX=Math.round(cx);oceanZ=Math.round(cz);
     const x0=oceanX-4600,x1=oceanX+4600,z0=oceanZ-4600,z1=oceanZ+4600;
     const boxes=[],cuts=new Set([z0,z1]);
+    // A single 9.2 km quad spans both sides of the eye. Clipping it shifts
+    // interpolated depth enough to swap the winner on shallow, distant
+    // banks. Keep smaller triangles on a stationary grid in one draw.
+    const next=x=>(Math.floor(x/128)+1)*128;
+    for(let z=next(z0);z<z1;z=next(z))cuts.add(z);
     for(const f of patches.keys()){
       const l=Math.max(x0,f.minX),r=Math.min(x1,f.minX+f.step*f.nx);
       const b=Math.max(z0,f.minZ),e=Math.min(z1,f.minZ+f.step*f.nz);
@@ -241,7 +259,10 @@ export function ocean(scene,terrain,renderer,mobile,detail,wx,hydro){
       const b=strips[i-1],e=strips[i];
       let l=x0;
       const fill=r=>{
-        if(l<r)points.push(l,0,b,l,0,e,r,0,b, r,0,b,l,0,e,r,0,e);
+        for(let x=l;x<r;x=next(x)){
+          const end=Math.min(r,next(x));
+          points.push(x,0,b,x,0,e,end,0,b, end,0,b,x,0,e,end,0,e);
+        }
       };
       for(const box of boxes)if(box.b<e&&box.e>b){fill(box.l);l=Math.max(l,box.r);}
       fill(x1);

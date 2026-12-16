@@ -38,7 +38,7 @@ try {
       g.drawImage(canvas,0,0,24,24);
       return [...new Uint32Array(g.getImageData(0,0,24,24).data.buffer)];
     });
-    await p.goto(pathToFileURL(resolve('Fernfall-Tides.html')).href);
+    await p.goto(pathToFileURL(resolve('Fernfall-Alices-Wilds.html')).href);
     await p.locator('#loading').waitFor({state:'hidden',timeout:60000});
     await check('home');
     const start=await scale();

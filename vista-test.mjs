@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 
-const url=pathToFileURL(resolve('Fernfall-Tides.html')).href;
+const url=pathToFileURL(resolve('Fernfall-Alices-Wilds.html')).href;
 const browser=await chromium.launch({executablePath:process.env.FERNFALL_BROWSER||undefined,
   headless:true,args:['--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows']});
 try {
@@ -44,7 +44,7 @@ try {
       await p.locator('#'+key).evaluate((el,n)=>{el.value=n;el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'));},value);
       assert.equal(await p.inputValue('#quality'),'custom');
     };
-    assert.equal(p.url(),url);assert.equal(await p.title(),'Fernfall Horizons · Tides');
+    assert.equal(p.url(),url);assert.equal(await p.title(),'Fernfall Tides · Alice’s Wilds');
     const before=await pose();
     const storm=process.argv.includes('storm');
     if(storm){

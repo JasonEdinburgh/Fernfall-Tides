@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fernfall Horizons · Tides</title>
+<title>Fernfall Tides · Alice’s Wilds</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23102f29'/%3E%3Cpath fill='%23e3ffa8' d='M6 24Q4 7 27 5Q26 26 9 25L22 10Z'/%3E%3C/svg%3E">
 <script>
 @config
 </script>
 <style>@css</style></head>
 <body>
-<canvas id="world" aria-label="Explore Fernfall Horizons · Tides. Drag to look, WASD to move, F to fly, E to sculpt, M to travel, V to play as a T. rex."></canvas>
+<canvas id="world" aria-label="Explore Fernfall Tides · Alice’s Wilds. Drag to look, WASD to move, F to fly, E to sculpt, M to travel, V to play as a T. rex."></canvas>
 <div id="shade"></div>
 <div id="fps" aria-label="Frames per second"><b>–</b> FPS</div>
 <nav id="minimap" aria-label="Local map">
@@ -35,7 +35,7 @@
     <p>Automatic weather brings sunshine, breezes and passing showers. Pick a forecast to take over. Storm ahead and Rain here include lightning and thunder.</p>
   </div>
 </section>
-<div id="brand"><h1>Fernfall</h1><p>Horizons</p></div>
+<div id="brand"><h1>Fernfall</h1><p>Alice’s Wilds</p></div>
 <nav id="tips" aria-label="Controls">
   <button id="move" title="WASD or arrows to move"><kbd>WASD</kbd> Move</button>
   <button id="look" title="Drag to look or double-click to lock the mouse"><kbd>Mouse</kbd> Look</button>
@@ -82,21 +82,23 @@
 <div id="message" role="status"></div>
 <dialog id="settings">
   <button class="disc" aria-label="Close settings" id="close">×</button>
-  <h2>World settings</h2>
+  <h2>Wilds settings</h2>
   <div class="columns">
     <section class="graphics" aria-label="Graphics settings">
       <label class="preset"><span>Graphics <small id="reach"></small></span><select id="quality">
         <option value="auto">Automatic</option><option value="eco">Performance</option><option value="fine">High</option><option value="ultra">Ultra</option><option value="custom" disabled>Custom</option>
       </select></label>
+      <label class="distance meadowReach"><span>Dense grass <output id="bladesValue" for="blades"></output></span><input id="blades" type="range" min="0" max="100" step="1" value="55" aria-label="Dense grass distance"></label>
       <label class="distance"><span>View distance <output id="horizonValue" for="horizon"></output></span><input id="horizon" type="range" aria-label="View distance"></label>
       <label class="distance"><span>Individual trees <output id="treesValue" for="trees"></output></span><input id="trees" type="range" aria-label="Individual tree distance"></label>
       <label class="distance"><span>Detailed branches <output id="nearValue" for="near"></output></span><input id="near" type="range" aria-label="Detailed branch distance"></label>
       <label class="distance"><span>Tree density <output id="treeDensityValue" for="treeDensity"></output></span><input id="treeDensity" type="range" min="0" max="100" step="1" value="100" aria-label="Tree density"></label>
-      <label class="distance"><span>Grass &amp; shrubs <output id="lowValue" for="low"></output></span><input id="low" type="range" aria-label="Grass and shrub distance"></label>
+      <label class="distance"><span>Tufts &amp; shrubs <output id="lowValue" for="low"></output></span><input id="low" type="range" aria-label="Grass and shrub distance"></label>
       <label>Ground cover<select id="density"><option value="1">Standard</option><option value="1.5">Lush</option><option value="2">Dense</option></select></label>
       <label>Fine lighting &amp; resolution<input id="effects" type="checkbox"></label>
       <label>Water reflections<input id="reflections" type="checkbox"></label>
       <label>3D cloud lighting<input id="clouds" type="checkbox"></label>
+      <label>Voxel lighting<input id="voxelLight" type="checkbox"></label>
       <label>Sun &amp; moon shadows<input id="shadows" type="checkbox"></label>
       <label><span>Show frame rate <small class="shortcut">F3</small></span><input id="showFps" type="checkbox" checked></label>
       <label>Show corner map<input id="showMap" type="checkbox" checked></label>
@@ -112,7 +114,7 @@
       <p id="controls">Drag to look around or double-click for mouse capture. Press Esc to release. Press M for the world atlas. Use WASD to move, Shift to hurry and Space to jump. When flying or swimming, Space rises and C dives. Swim into deep water or choose Lagoon reef on the map. Visit Waterworks to dig channels or T. rex beach to try the roar.</p>
       <p>Use + and − to zoom the corner map. North stays up. The arrow shows which way you face. Tap the map to see the world seed and travel.</p>
       <p>Press V to change between explorer and T. rex. In Sculpt, tap the same spot to raise or lower the land in steps. Flatten matches the centre height. Smooth softens ridges and dips. Choose Rectangle to use two corners, or drag to draw a wall. Pour drops water. Undo changes the land, so water can keep flowing.</p>
-      <p>As a T. rex, steer with A and D, run with Shift + W, brake with S and sidestep with Q and E. Swim into deep water, then use Z to dive and Space to rise. Drag to orbit, scroll to zoom, double-click to centre. C changes the view. R roars, B opens Sculpt, L slows time, F shows footwork and X resets your run.</p>
+      <p>As a T. rex, steer with A and D, run with Shift + W, brake with S and sidestep with Q and E. Swim into deep water, then use Z to dive and Space to rise. Drag to orbit, scroll to zoom or double-click to centre. Chase view settles behind you when you let go and move. Press C for side, snout and overhead views. R roars, B opens Sculpt, L slows time, F shows footwork and X resets your run.</p>
       </details>
       <details id="rexSettings"><summary>Play as a T. rex</summary>
         <label>Scales<select id="colour"><option value="0">Amber</option><option value="168">Lagoon</option><option value="-87">Orchid</option></select></label>
@@ -123,15 +125,16 @@
         </div>
         <button id="tumble">Try a cliff run</button>
         <button id="sprint">Charge through the meadow</button>
+        <button id="stampede">Meadow run with the herd</button>
       </details>
       <button id="last" hidden>Fly to last edit</button>
       <button id="home">Return to the overlook</button>
       <button id="newWorld">New world <span id="currentSeed"></span></button>
       <button id="save">Save a playable copy</button>
-      <p class="saveHint">Save before closing to keep the land and water levels. Graphics start on Automatic each time.</p>
+      <p class="saveHint">Save to keep land edits, water levels, broken trees and bushes. Graphics start on Automatic each time.</p>
+      <button id="resume">Back to the world</button>
     </section>
   </div>
-  <button id="resume">Back to the world</button>
 </dialog>
 <dialog id="worldPicker" aria-labelledby="worldTitle">
   <button class="disc" aria-label="Close world picker" id="worldClose">×</button>
@@ -150,7 +153,7 @@
       <p id="seedError" hidden role="alert">Enter a whole number between −2147483648 and 4294967295.</p>
       <label for="riverBanks">Riverbanks</label>
       <select id="riverBanks"><option value="original">Original</option><option value="gentle">Gentler</option></select>
-      <p>Start with fresh terrain and water. Your current world stays open here.</p>
+      <p>Start with fresh terrain, water and plants. Your current world stays open here.</p>
       <a id="openWorld" target="_blank" rel="noopener">Play in new tab ↗</a>
       <a id="downloadWorld">Download playable world</a>
     </section>
@@ -160,7 +163,14 @@
   <div><span id="trialText">Preparing flight…</span><button id="stopFlight">Cancel</button></div>
   <progress id="flightProgress" max="8" value="0" aria-label="Flight progress"></progress>
 </dialog>
-<div id="loading" role="status"><h2>Fernfall</h2><p>Growing the world…</p></div>
+<div id="loading" role="status">
+  <svg width="66" height="56" viewBox="0 0 66 56" aria-hidden="true">
+    <path d="M32 31Q25 12 4 5Q-1 26 21 32C4 37 15 56 26 45Q32 39 32 31M34 31Q41 12 62 5Q67 26 45 32C62 37 51 56 40 45Q34 39 34 31" fill="#87e5d7"/>
+    <path d="M23 32Q8 36 18 46Q26 48 30 35M43 32Q58 36 48 46Q40 48 36 35" fill="#ffce72"/>
+    <path d="M26 14Q33 18 33 33Q33 18 40 14" stroke="#fff4cc" stroke-width="1.5" fill="none"/>
+  </svg>
+  <h2>Welcome home, Alice</h2><p>Growing your island…</p>
+</div>
 <!-- Third-party notices
 @license
 -->

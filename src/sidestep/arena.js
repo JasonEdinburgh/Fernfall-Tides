@@ -15,11 +15,11 @@ const toward=(v,g,d)=>v+clamp(-d,d,g-v);
 export function arena(world,emit=()=>{}){
   const a={},actors=[a],floor=world.floorAt;
   const obstacles=world.obstacles.filter(o=>o.h>.65);
-  let diveTarget=0;
+  let diveTarget=0,grade=0;
   function reset([x,z,angle]){
     Object.assign(a,{x,z,a:angle,y:floor(x,z),vx:0,vz:0,omega:0,vy:0,air:false,
       side:0,sideGoal:0,sideTime:0,sideHeld:0,effort:0,fall:null,brace:0,bank:0,look:0,brake:0,blocked:'',speed:0,drive:0,slope:0,impact:0,land:0});
-    diveTarget=0;
+    diveTarget=grade=0;
     const water=world.waterAt(x,z,a.y),bottom=a.y;
     if(water)a.y=max(bottom,water.level-draft);
     immersion(water,bottom);
@@ -94,7 +94,8 @@ export function arena(world,emit=()=>{}){
     for(const delta of [-.215,-.11,0,.11,.215])probe(cos(gaze+delta),sin(gaze+delta),4.59);
   }
   function move(dt,input){
-    const prevX=a.x,prevZ=a.z;
+    const prevX=a.x,prevZ=a.z,prevY=a.y;
+    const grounded=!a.air&&!a.swimming;
     a.x+=a.vx*dt;a.z+=a.vz*dt;
     // The leg envelope meets boulders. A second circle covers the shoulders
     // around tall obstacles. Pebbles and vegetation never stop a stride.
@@ -132,7 +133,7 @@ export function arena(world,emit=()=>{}){
     if(!a.air&&afloat&&a.y<water.level){
       float(dt,input,water,y);
     }else if(!a.air&&!a.swimming&&!blocked&&travel>.000001&&tumble.loseSupport(dx,dz,a.y)){
-      return;
+      grade=0;return;
     }else if(!a.air&&!blocked&&(travel>.00001||a.swimming)&&(y<a.y-.85||probe<a.y-1.22&&y<a.y-.013)){
       a.air=true;a.vy=0;
     }else if(!a.air){a.y=y;a.vy=0;}
@@ -149,6 +150,11 @@ export function arena(world,emit=()=>{}){
       }
     }
     immersion(water,y);
+    // Measure the rise actually climbed, even while backing up or traversing
+    // a hillside. Average by distance so a step or a single rough triangle
+    // cannot consume all the animal's momentum.
+    if(!grounded||a.air||a.swimming||blocked||travel<.00001)grade=0;
+    else grade+=(clamp(-1,1,(a.y-prevY)/travel)-grade)*(1-exp(-travel/1.65));
   }
   function cancelSide(){
     a.side=a.sideGoal=a.sideTime=a.sideHeld=0;
@@ -188,6 +194,13 @@ export function arena(world,emit=()=>{}){
     const forwardLimit=step?Math.sqrt(walkSpeed**2-a.sideGoal**2):walkSpeed;
     const target=a.brace>0?0:forward*(forward<0?min(2.16,forwardLimit):
       fast?sprint-14*wet:forwardLimit*(1-.2*wet+.35*a.swim));
+    // Keep effort and braking tied to the controls. Climbing under power
+    // should look like pushing uphill, even while the animal loses speed.
+    const rise=max(0,grade-.018)*(1-wet);
+    const load=rise/(.48+rise);
+    const loss=load*(.23+.77*ease(walkSpeed,12,target));
+    const goal=target*(1-loss);
+    a.sideGoal*=1-.23*load;
     const braking=along>target+.35&&along>2.7;
     // The hips bank inward under lateral load. The gaze leads the shoulders.
     const k=1-exp(-dt*(8-1.3*run));
@@ -201,7 +214,11 @@ export function arena(world,emit=()=>{}){
       const pushing=target>2.6 && along>=0;
       const force=pushing?(4.32+2.49*a.effort-.98*charge):
         forward<0&&along>0?14.8:braking?10.2:along>target?10.6:8.45;
-      const f=toward(a.vx*u+a.vz*v,target,force*dt/mass+wet*max(0,along-target)*dt*3);
+      // Carry speed into short rises, shed it on sustained climbs and use
+      // normal acceleration to regain it over the crest.
+      const uphill=pushing&&along>goal&&along<=target;
+      const acceleration=uphill?min(6.6,.65+12*rise):force/mass*(pushing?1-.66*loss:1);
+      const f=toward(a.vx*u+a.vz*v,goal,dt*(acceleration+wet*max(0,along-target)*3));
       // A wide arc still needs lateral grip at 19 m/s. Leave a small
       // amount of sideways drift on the very tightest turns.
       const across=-a.vx*v+a.vz*u;

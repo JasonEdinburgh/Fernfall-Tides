@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {profile} from './src/quality.js';
 
 const mobile=process.argv.includes('touch');
-const url=pathToFileURL(resolve(process.env.FERNFALL_GAME||'Fernfall-Tides.html')).href;
+const url=pathToFileURL(resolve(process.env.FERNFALL_GAME||'Fernfall-Alices-Wilds.html')).href;
 const browser=await chromium.launch({executablePath:process.env.FERNFALL_BROWSER||undefined,
   headless:true,args:['--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows']});
 try{

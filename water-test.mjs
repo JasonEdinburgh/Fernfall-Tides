@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 
-const url=pathToFileURL(resolve('Fernfall-Tides.html')).href;
+const url=pathToFileURL(resolve('Fernfall-Alices-Wilds.html')).href;
 const browser=await chromium.launch({executablePath:process.env.FERNFALL_BROWSER||undefined,
   headless:true,args:['--enable-unsafe-swiftshader','--disable-backgrounding-occluded-windows']});
 try {

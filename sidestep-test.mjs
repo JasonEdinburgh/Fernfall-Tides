@@ -45,7 +45,8 @@ for(const mobile of [false,true]){
   assert(player.enter(-789,450,Math.PI));
   tick(240,walk);
   assert(Math.abs(p.depth-2.2)<.01&&!p.swimming&&p.speed>1&&p.speed<2.5);
-  tick(240,walk);
+  // The climb out of the channel costs a fraction of a stride.
+  tick(255,walk);
   assert(p.z>468&&p.depth===0&&!p.fall);
 
   // Keep the dry deck and its open passage independent.
@@ -100,8 +101,17 @@ for(const mobile of [false,true]){
   player.paint(0);assert.deepEqual(coat,amber);
 
   assert(player.enter(-917,381,Math.PI));
-  tick(900,run);
-  assert(Math.abs(player.speed-19)<.01&&p.z>622,'Meadow charge');
+  // Compare fixed places on the same hill. A slower climb changes the
+  // distance reached in 15 seconds, so a stopwatch cannot locate the crest.
+  function runTo(z){
+    for(let i=0;p.z<z&&i<600;i++)tick(1,run);
+    assert(p.z>=z&&!p.air&&!p.fall,'Meadow charge blocked before '+z);
+    return player.speed;
+  }
+  const approach=runTo(452),climbing=runTo(517),downhill=runTo(590);
+  assert(approach>18.8&&climbing>6&&climbing<approach*.75&&downhill>18.95);
+  console.log('Meadow speeds (m/s)',{approach,climbing,downhill});
+  runTo(622);
   // Brake on the meadow before the slope drops away.
   player.reset();tick(300,run);
   const end=p.z;

@@ -90,6 +90,9 @@ const style=`
 #atlas #nearby{display:flex;gap:7px;margin:0 0 12px}
 #nearby button{margin:0;flex:1;background:#95e7d51a;border:1px solid #acece13b;color:#e3fff7;font-size:clamp(11px,3vw,15px);border-radius:11px;padding:8px 1px}
 #nearby button:hover{background:#acece138}
+#nearby [data-site="run"]{background:#e6fbbd;color:#163423}
+#nearby [data-site="run"]:hover{background:#f4ffd8}
+@media(max-width:540px){#atlas #nearby{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}#nearby button{font-size:13px;padding:5px}}
 #atlas .sheet{position:relative;overflow:hidden;border-radius:14px;border:1px solid #fff4;background:#255353;min-width:0}
 #atlas canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;touch-action:none}
 #atlas nav{display:flex;flex-direction:column;justify-content:space-between;overflow:auto;scrollbar-color:#95b9a2 #ffffff08;scrollbar-width:thin}
@@ -136,6 +139,7 @@ export function createAtlas({terrain,camera,visit,home,focusSite,hasRex}){
       <button data-site="reef">Lagoon reef</button>
       <button data-site="water">Waterworks</button>
       <button data-site="rex">T. rex beach</button>
+      <button data-site="run" title="Charge through saplings and scatter the grazing herd as a T. rex">Meadow run</button>
     </div>
     <div class="spread">
       <div class="sheet"><canvas aria-label="Local terrain. North is up. Choose a location to fly there."></canvas></div>
@@ -152,6 +156,7 @@ export function createAtlas({terrain,camera,visit,home,focusSite,hasRex}){
   for(const button of dialog.querySelectorAll('[data-site]')){
     const site=button.dataset.site;
     if(site==='rex'&&!hasRex)button.hidden=true;
+    if(site==='run'&&(!hasRex||terrain.seed!==7321))button.hidden=true;
     button.onclick=()=>{dialog.close();focusSite(site);};
   }
   const stops=survey(terrain);

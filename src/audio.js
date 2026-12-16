@@ -1,8 +1,60 @@
 // Synthesized surf, breeze, distant calls and footsteps. All sources stay local.
+const impacts={
+  bush:   {duration:.42,range:32,level:.64,gap:.105},
+  trunk:  {duration:.48,range:54,level:.61,gap:.145},
+  landing:{duration:.72,range:58,level:.67,gap:.18},
+  herd:   {duration:.23,range:31,level:.16,gap:.09}
+};
+
+// Filter the breeze's noise into leaf hiss, twigs and a low thump. Generate
+// each clip only once. Playback speed varies with size and individual hits.
+function impactSample(ctx,noise,kind){
+  const {min,sin,PI,exp,tanh,random}=Math;
+  const rate=24000,sample=ctx.createBuffer(1,Math.ceil(rate*impacts[kind].duration),rate);
+  const data=sample.getChannelData(0),start=Math.floor(random()*(noise.length-data.length));
+  const trunk=kind==='trunk',bush=kind==='bush',step=kind==='herd';
+  let low=0,mid=0,high=0,phase=0,crackle=0;
+  for(let i=0;i<data.length;i++){
+    const t=i/rate,n=noise[start+i];
+    low+=.032*(n-low);mid+=.19*(n-mid);high+=.64*(n-high);
+    crackle=random()<.0035?random():crackle*.991;
+    const rustle=(.24+crackle)*(.62*(mid-low)+.49*(high-mid));
+    let s;
+    if(bush){
+      s=rustle*(.74+.28*sin(59*t))*min(1,t/.038)*exp(-5*t);
+    }else if(trunk){
+      // Stagger the sharp snaps of fibres breaking over a deeper creak.
+      const snap=exp(-92*t)+.64*exp(-136*Math.abs(t-.034))+.91*exp(-74*Math.abs(t-.082));
+      s=snap*(1.22*mid+.48*(high-mid)+.23*sin(2*PI*363*t))
+        +(.97*low+.17*sin(2*PI*137*t))*exp(-9*t)+rustle*exp(-6*t);
+    }else{
+      phase+=2*PI*((step?82:42)+(step?74:58)*exp(-27*t))/rate;
+      const body=.45*sin(phase)+.22*sin(phase*1.93)+.9*low;
+      s=body*exp(-(step?21:7)*t)+.64*(mid-low)*exp(-24*t)+rustle*exp(-9*t);
+    }
+    data[i]=tanh(s)*min(1,t/.003,(data.length-1-i)/(.046*rate));
+  }
+  return sample;
+}
+
 export function ambience() {
   let ctx,volume,filter,buffer,enabled=false,stepDistance=0;
   let breeze,surf,shower,patter,serial,ambienceTime=-1;
   const pending=[];
+  const clips=new Map(),lastImpact=new Map();
+  function impact(kind,distance=0,size=1){
+    if(!enabled||document.hidden||!Object.hasOwn(impacts,kind))return;
+    const {gap,range,level}=impacts[kind],now=ctx.currentTime;
+    if(distance>=range||now-(lastImpact.get(kind)??-1)<gap)return;
+    lastImpact.set(kind,now);
+    if(!clips.has(kind))clips.set(kind,impactSample(ctx,buffer.getChannelData(0),kind));
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    const scale=Math.max(.5,Math.min(1.6,size)),near=1-(distance/range)**2;
+    source.buffer=clips.get(kind);
+    source.playbackRate.value=1.13-.19*scale+.14*Math.random();
+    gain.gain.value=level*(.65+.35*scale)*near*near;
+    source.connect(gain).connect(volume);source.start();
+  }
   function noise(hz,gain,duration) {
     const n=ctx.createBufferSource(),tone=ctx.createBiquadFilter(),v=ctx.createGain();
     n.buffer=buffer; n.loop=true; tone.frequency.value=hz;
@@ -89,5 +141,5 @@ export function ambience() {
   function step(distance,wet){
     if(enabled&&(stepDistance+=distance)>.999){noise(wet?1800:520,.23,.22);stepDistance=0;}
   }
-  return {toggle,step,update,roar(play){if(enabled)play(ctx,volume);}};
+  return {toggle,step,update,impact,roar(play){if(enabled)play(ctx,volume);}};
 }

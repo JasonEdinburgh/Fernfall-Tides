@@ -1,5 +1,6 @@
 import {scales,animalBuilder} from './animal.js';
 import {createWalker} from './trails.js';
+import {createGrazer} from './herd.js';
 import * as THREE from 'three';
 
 // Model coordinates are in metres. Forward is +X, up is +Y.
@@ -73,19 +74,27 @@ export const meadow=[
   {x:-906,z:367,rx:16,rz:13,start:-.12,dir:1,scale:.95,palette:sage},
   {x:-906,z:367,rx:16,rz:13,start:PI-.22,dir:1,scale:.95,palette:jade}
 ];
+// Two families browse either side of the open run, out of the trail loop.
+export const grazers=[
+  {x:-887.4,z:356.5,a:-1.64,scale:.76,palette:amber},
+  {x:-885.2,z:364.8,a:-1.39,scale:.46,palette:sage},
+  {x:-873.9,z:370,a:-.08,scale:.72,palette:jade},
+  {x:-875.7,z:362,a:-.37,scale:.49,palette:amber}
+];
 
-export function createFauna(scene, terrain, {seed=7321,mobile=false,hydro}={}) {
+export function createFauna(scene, terrain, {seed=7321,mobile=false,hydro,keepPlayerVisible}={}) {
   const grain=scales();
   const skin=new THREE.MeshStandardMaterial({
     vertexColors:true, roughness:.84, map:grain, bumpMap:grain, bumpScale:.026
   });
+  keepPlayerVisible?.(skin);
   const sail=new THREE.MeshStandardMaterial({
     vertexColors:true, roughness:.81, side:THREE.DoubleSide
   });
   const walkers=[], flyers=[];
-  function herd(site,routes){
+  function addWalkers(site,routes,make=createWalker){
     routes.forEach((route,i)=>{
-      const animal=createWalker(terrain,route,mobile,skin,i,hydro);
+      const animal=make(terrain,route,mobile,skin,i,hydro);
       animal.skin.name=site+' sauropod '+(i+1);
       scene.add(animal.skin);
       walkers.push(animal);
@@ -94,8 +103,12 @@ export function createFauna(scene, terrain, {seed=7321,mobile=false,hydro}={}) {
   // On other seeds the east ridge can extend onto the shore path.
   // Use the broader southern beach, independent of any player edits.
   const shore=seed===7321?lagoon:[lagoon[0],lagoon[1],{...lagoon[2],x:26,z:25}];
-  herd('Lagoon',shore);
-  if(seed===7321)herd('Meadow',meadow);
+  addWalkers('Lagoon',shore);
+  if(seed===7321){
+    addWalkers('Meadow',meadow);
+    addWalkers('Grazing',grazers,createGrazer);
+  }
+  const herd=walkers.map(w=>w.member);
   function reground(x,z,radius){
     for(const walker of walkers)walker.refresh(x,z,radius);
   }
@@ -108,8 +121,8 @@ export function createFauna(scene, terrain, {seed=7321,mobile=false,hydro}={}) {
     scene.add(m);
     flyers.push(m);
   }
-  function update(time,camera,dt=0) {
-    for(const walker of walkers)walker.update(time,camera.position,dt);
+  function update(time,camera,dt=0,threat=null) {
+    for(const walker of walkers)walker.update(time,camera.position,dt,threat,herd);
     flyers.forEach((m,i)=>{
       const near=i<3;
       const t=time+(seed%23)*.05;
@@ -127,5 +140,5 @@ export function createFauna(scene, terrain, {seed=7321,mobile=false,hydro}={}) {
       m.morphTargetInfluences[1]=max(0,-f);
     });
   }
-  return {update,reground};
+  return {update,reground,herd};
 }

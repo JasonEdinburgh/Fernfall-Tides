@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {areaEntry} from './src/earthworks.js';
 import {createField} from './src/field.js';
 
-const url=pathToFileURL(resolve(process.argv[2]||'Fernfall-Tides.html')).href;
+const url=pathToFileURL(resolve(process.argv[2]||'Fernfall-Alices-Wilds.html')).href;
 const field=createField(7321);
 const a={x:67,y:field.ground(67,10),z:10},b={x:261,z:206};
 const cases=[

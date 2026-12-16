@@ -9,16 +9,17 @@ const urlFor=html=>URL.createObjectURL(new Blob([html],{type:'text/html;charset=
 export function createWorldPicker(pristine,island){
   const dialog=$('worldPicker'),seedInput=$('seedInput'),banks=$('riverBanks');
   const open=$('openWorld'),download=$('downloadWorld'),map=$('worldMap');
-  function page(edits,water){
+  function page(edits,water,broken=[]){
     return pristine.replace(/waterLevels:\s*[^\n]*/,()=> 'waterLevels: '+JSON.stringify(water)+',')
+      .replace(/brokenPlants:\s*[^\n]*/,()=> 'brokenPlants: '+JSON.stringify(broken)+',')
       .replace(/edits:\s*\[[^\n]*/,()=> 'edits: '+JSON.stringify(edits));
   }
   function filename(seed,gentle){
-    return island.title+' - Tides - '+seed+(gentle?' - Gentle':'')+'.html';
+    return island.title+' - Tides Wilds - Alice - '+seed+(gentle?' - Gentle':'')+'.html';
   }
-  function save(edits,water){
+  function save(edits,water,broken){
     const link=document.createElement('a');
-    link.href=urlFor(page(edits,water));
+    link.href=urlFor(page(edits,water,broken));
     link.download=filename(island.seed,island.gentleRivers);
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }

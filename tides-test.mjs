@@ -44,14 +44,14 @@ try {
   const go=async file=>{
     await page.goto(pathToFileURL(resolve(file)).href);
     await page.locator('#loading').waitFor({state:'hidden',timeout:45000});
-    assert.equal(await page.title(),'Fernfall Horizons · Tides');
+    assert.equal(await page.title(),'Fernfall Tides · Alice’s Wilds');
   };
   const site=async place=>{
     await press('#openAtlas');
     await press('[data-site="'+place+'"]');
     await advance(.38);
   };
-  await go('Fernfall-Tides.html');
+  await go('Fernfall-Alices-Wilds.html');
   await shot('home');
   await press('#openAtlas');await shot('atlas');await press('[data-site="reef"]');
   await advance(.68);
